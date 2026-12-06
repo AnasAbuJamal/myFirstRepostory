@@ -24,13 +24,15 @@ export default async function TeacherCoursePage(){
      <label>Reviewed course file<input type="file" name="file" accept=".json,application/json" required/></label>
      <button className="button primary">Validate and Publish JSON</button>
     </form>
+    <p className="fine">Set <code>lesson.room</code> to a classroom code such as N203. Download the Unreal practice file and import it in Campus-Daylight using <code>Publish_Lesson.cmd</code>.</p>
     <p className="fine">Each revision creates a new course version and share code. Share the newest code with students; older versions remain listed until unpublished. Student grades and submissions remain browser-local and are not synchronized with the teacher database.</p>
     <div className="records">{courses.map(c=><div className="academic-published" key={String(c.id)}>
      <div><strong>{String(c.title)}</strong><small>{String(c.course_code)} · {c.published?'Published':'Unpublished'}</small>
       <p>Student course code: <code>{String(c.share_code)}</code></p></div>
      <div className="research-entry-actions">
       <a className="button secondary" href={'/api/courses/'+c.share_code}>Preview JSON</a>
-      <form action={toggleTeacherCourse}><input type="hidden" name="id" value={String(c.id)}/>
+      {c.published&&<a className="button secondary" href={'/api/courses/'+c.share_code+'?format=unreal'}>Download Unreal practice</a>}
+     <form action={toggleTeacherCourse}><input type="hidden" name="id" value={String(c.id)}/>
        <button className="button">{c.published?'Unpublish':'Publish again'}</button></form>
      </div>
     </div>)}{!courses.length&&<p className="empty">No courses published. The school is waiting for your first curriculum.</p>}</div>
