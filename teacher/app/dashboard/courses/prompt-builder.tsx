@@ -18,7 +18,7 @@ export default function CoursePromptBuilder(){
   'The teacher will verify accuracy and test every answer before publishing.'
  ];
  const idLine='Course ID: '+(code||'[EXISTING/NEW COURSE CODE]');
- const moduleSchema='A chapter needs id (unique lowercase-hyphen slug), title, objectives[], lesson:{title,content (30+ characters)}, flashcards:[{front,back}], practice:[{prompt,choices,correctIndex,explanation}], exam:{title,questions:[{prompt,choices,correctIndex,explanation}],timeLimitMinutes:15,attemptLimit:3}.';
+ const moduleSchema='A chapter needs id (unique lowercase-hyphen slug), title, objectives[], lesson:{title,content (30+ characters),optional room (e.g. N203 if assigned by the instructor)}, flashcards:[{front,back}], practice:[{prompt,choices,correctIndex,explanation}], exam:{title,questions:[{prompt,choices,correctIndex,explanation}],timeLimitMinutes:15,attemptLimit:3}.';
  const examSchema='Exam fields: title, questions:[{prompt,choices,correctIndex,explanation}], timeLimitMinutes:15, attemptLimit:3.';
  const prompt=[
   ...fixed,idLine,
