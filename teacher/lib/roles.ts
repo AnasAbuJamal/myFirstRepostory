@@ -17,7 +17,7 @@ export async function teacherAccess(){
  if(!process.env.DATABASE_URL)return {user,role:null as null|'teacher'|'admin',sql:null,setupRequired:true};
  const sql=database();
  const rows=await sql`SELECT role FROM teacher_memberships WHERE auth_user_id=${user.id} LIMIT 1`;
- if(!rows.length)return {user,role:null as null|'teacher'|'admin',sql};
+ if(!rows.length || !['teacher','admin'].includes(rows[0].role))return {user,role:null as null|'teacher'|'admin',sql};
  const role=rows[0].role==='admin'?'admin':'teacher';
  return {user,role:role as 'teacher'|'admin',sql};
 }
