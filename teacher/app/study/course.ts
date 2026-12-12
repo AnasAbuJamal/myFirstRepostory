@@ -46,7 +46,7 @@ export const receipt = z.object({
 
 export class SessionEnded extends Error {}
 
-export async function studentRequest(path: 'courses' | 'courses/complete' | 'session',
+export async function studentRequest(path: 'library' | 'reading/submit' | 'vocabulary' | 'courses' | 'courses/complete' | 'session',
   method: 'GET' | 'POST' | 'DELETE', token?: string, data?: object) {
   const response = await fetch('/api/student/' + path, {
     method, cache: 'no-store', redirect: 'error',
@@ -60,6 +60,9 @@ export async function studentRequest(path: 'courses' | 'courses/complete' | 'ses
     if (token) throw new SessionEnded();
     throw new Error('This code has expired or was already used. Ask your teacher for a new code.');
   }
+  if (response.status === 409) throw new Error('Your work changed in another session. Copy your notes and refresh.');
+  if (response.status === 403 && (path==='library' || path==='reading/submit'))
+    throw new Error('This reading is no longer available. Refresh your library.');
   if (response.status === 403) throw new SessionEnded();
   if (response.status === 429) throw new Error('Too many attempts. Please wait a few minutes.');
   if (!response.ok) throw new Error('The classroom service could not finish that request. Please try again.');

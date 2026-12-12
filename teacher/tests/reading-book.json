@@ -1,0 +1,13 @@
+{
+ "title":"The Lantern Ledger",
+ "genre":"Short fiction",
+ "pages":[
+ "On the first night of winter, Sami found a brass lantern in the map room. Someone had tied a narrow ledger to its handle with green thread. Inside were two columns, one for the time the flame was lit and one for the time it went out.\n\nEvery evening the flame had lasted four hours. On Thursday, it had lasted only two.",
+ "The window above the desk rattled. A thin ribbon of cold air slipped through a gap in the frame. Sami held up a strip of tissue and watched it bend toward the lantern.\n\nHe wrote a question in the margin. Would the flame last longer if the window were sealed?",
+ "On Friday Sami sealed the gap. He used the same lantern, the same wick and the same amount of oil. The light lasted four hours again.\n\nHe wrote down the result, then turned to a clean page. One trial was a beginning. On Saturday he would try again."
+ ],
+ "questions":[
+ {"prompt":"Which observation suggested a draft?","choices":["The tissue bent toward the lantern.","The ledger had two columns.","The thread was green."],"correctIndex":0},
+ {"prompt":"Why did Sami keep the amount of oil the same?","choices":["To use less oil.","To test the effect of sealing the window.","To change the color of the flame."],"correctIndex":1}
+ ]
+}

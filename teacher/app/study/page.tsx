@@ -202,6 +202,7 @@ export default function Study() {
       <Link href="/" className={s.brand}>✦ LumenVale</Link>
       {data && <span className={s.balance}>{data.balance.toLocaleString('en-US')} coins · {data.xp} XP</span>}
       {connected && <div className={s.tools}>
+        {data && <a href="/study/library">Reading library</a>}
         <button disabled={busy} onClick={()=>void run(loadCourses)}>Refresh</button>
         <button disabled={busy} onClick={()=>void run(async()=>{
           const token=sessionStorage.getItem(sessionKey);
