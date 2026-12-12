@@ -28,3 +28,15 @@ The shelf at /study/library uses the existing Teacher Studio reading assignments
 4. Run tests/reading_reward.sql on QA only. It checks disabled rewards, missing and low grades, qualifying grades and replay. Its test writes roll back together. Reading awards use the existing reading_complete policy and a proposed minimum score of 80 percent. Rewards remain disabled unless that policy is explicitly enabled. The ledger key is scoped to one student and book. Reading does not create course XP.
 
 This reader supports the existing paginated text format. It does not parse arbitrary PDFs or EPUBs. Other open work includes author metadata, lending, grades for revised editions and in-game shelves.
+
+## Written assignments
+
+Use the authenticated classroom project. Apply migrations/written-work.sql in the isolated QA database after the student and coursework schema. Keep the original instructor publisher and gradeWork action. The new student endpoint reads assigned, published packs through lv_assigned_packs and uses the existing student session. Reviewers use the existing course review page. The latest 100 changes are shown on /dashboard/courses/history, filtered to that instructor's current enrollments and owned courses.
+
+A learner can save a private draft, update it and submit once. The server derives identity from the session, locks writes, checks the prompt edition and rejects stale drafts. Refresh shows returned grades. A changed prompt displays a warning before a draft is reused. Due dates are shown through the end of the UTC day. Late submissions are marked and accepted. Changes in score or feedback are recorded with points, owner, student, task and time. The log is scoped to existing responses and is removed if the source response is deleted. It does not independently identify database administrators.
+
+Run tests/written_work.sql on QA only. Its synthetic writes roll back. For the browser checks use the environment settings above with a separate LV_QA_CODE_FILE for every login. The browser fixture restricts requests to the exact deployment origin.
+
+1. Publish an N203 English lesson with one written task named “Explain the lantern experiment” for 10 points due 2027-02-14. Use the course form with the default written-work ID. The assignment asks the reader to explain why Sami held the amount of oil constant and what he observed. Use a dedicated enrolled test learner.
+2. Set LV_WORK_TEST to submit and run python tests/written_work.py. Review the answer in Teacher Studio. Return 8 points with initial comments, then update to 9 points with “Clear explanation. Include the original burn time.” Check both records in Grade history.
+3. Use a fresh code for the same learner and LV_WORK_TEST=result to verify the corrected grade and the 390px view. With LV_WORK_TEST=outside, LV_OTHER_PACK set to the first course pack UUID, and a code for another class with its own task, verify isolation.

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { catalog, receipt, SessionEnded, studentRequest, type Catalog, type Chapter, type Selection } from './course';
 import s from './study.module.css';
+import {WrittenWork} from './written-work';
 
 const sessionKey = 'lv.study.session';
 const positionKey = 'lv.study.chapter';
@@ -104,7 +105,24 @@ export default function Study() {
   const lock = useRef(false);
   const reader = useRef<HTMLDivElement>(null);
 
+  const unsaved=useRef(new Set<string>());
+  function changeDraft(id:string,dirty:boolean){
+    if(dirty)unsaved.current.add(id);else unsaved.current.delete(id);
+  }
+  function canLeave(){
+    if(!unsaved.current.size)return true;
+    return window.confirm('Leave without saving your assignment changes?');
+  }
+  useEffect(()=>{
+    function warn(e:BeforeUnloadEvent){
+      if(unsaved.current.size){e.preventDefault();e.returnValue=true;}
+    }
+    window.addEventListener('beforeunload',warn);
+    return ()=>window.removeEventListener('beforeunload',warn);
+  },[]);
+
   function clear() {
+    unsaved.current.clear();
     sessionStorage.removeItem(sessionKey);
     sessionStorage.removeItem(positionKey);
     setData(undefined);
@@ -146,6 +164,7 @@ export default function Study() {
       ?? chapters.find(c => !c.done) ?? chapters[0];
     setSelection(current && {packId:current.packId,moduleId:current.moduleId});
     setResult('');
+    unsaved.current.clear();
     setData(next);
     setAttempt(value=>value+1);
   }
@@ -171,6 +190,8 @@ export default function Study() {
   }
 
   function select(packId:string,moduleId:string) {
+    if(!canLeave())return;
+    unsaved.current.clear();
     sessionStorage.setItem(positionKey,packId+'/'+moduleId);
     setSelection({packId,moduleId});
     setAttempt(value=>value+1);
@@ -203,8 +224,9 @@ export default function Study() {
       {data && <span className={s.balance}>{data.balance.toLocaleString('en-US')} coins · {data.xp} XP</span>}
       {connected && <div className={s.tools}>
         {data && <a href="/study/library">Reading library</a>}
-        <button disabled={busy} onClick={()=>void run(loadCourses)}>Refresh</button>
+        <button disabled={busy} onClick={()=>{if(canLeave())void run(loadCourses);}}>Refresh</button>
         <button disabled={busy} onClick={()=>void run(async()=>{
+          if(!canLeave())return;
           const token=sessionStorage.getItem(sessionKey);
           clear();
           if (token) {
@@ -260,14 +282,7 @@ export default function Study() {
             <p dir="auto">{note.body}</p>
           </details>)}
         </section>}
-        {work.length>0 && <section className={s.notice}>
-          <h2>Assigned work</h2>
-          {work.map(task=><details key={task.id}>
-            <summary><bdi>{task.title}</bdi> {task.dueDate && <time dateTime={task.dueDate}>Due {task.dueDate}</time>}</summary>
-            <p dir="auto">{task.prompt}</p>
-            <small>{task.points} points · Submit as directed by your instructor.</small>
-          </details>)}
-        </section>}
+        {course&&work.length>0&&<WrittenWork key={attempt} packId={course.packId} tasks={work} onDirty={changeDraft}/>}
         {chapter && course ? <Reader key={course.packId+'/'+chapter.id+'/'+attempt} chapter={chapter}
           done={course.completed.includes(chapter.id)} busy={busy} complete={finish} result={result}/> :
           <div className={s.paper}><h1>Waiting for lessons</h1><p>Refresh after your teacher publishes a chapter to your class.</p></div>}

@@ -59,3 +59,12 @@
 .notice time {display:inline-block;color:#805418;font-size:.9rem}
 .notice p {white-space:pre-line;margin:8px 0;line-height:1.55}
 .notice small {color:#52685d}
+.written {border-top:1px solid #dbe2d6;padding:8px 0}
+.written label {display:block;font-weight:600;margin-top:16px}
+.written textarea {font:400 1rem/1.6 system-ui;resize:vertical;color:#16382c;background:white;border:1px solid #8ca697;border-radius:10px;padding:12px;margin-top:8px;display:block;width:100%}
+.written textarea:focus-visible {outline:3px solid #b98c34;outline-offset:3px}
+.written h3 {font:700 1.12rem Georgia,serif;margin:20px 0 4px}
+.written .row {margin:10px 0}
+.workStatus {display:inline-block;margin-left:8px;border-radius:8px;padding:4px 9px;background:#ecf2e8;font-size:.8rem}
+.returned {margin-top:16px;background:#eff4ea;border-left:4px solid #59836b;border-radius:8px;padding:18px}
+.returned strong {font:700 1.35rem Georgia,serif}

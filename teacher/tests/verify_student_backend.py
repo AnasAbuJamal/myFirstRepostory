@@ -4,6 +4,9 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "app/dashboard/courses/compose.tsx": "bbb2b1d6e09c8bacfa0c30eb35ae3269599eb570",
+    "app/dashboard/courses/coursework.ts": "c3803c8d3740b182e86236b3e4db4959ac7e235f",
+    "app/dashboard/courses/review/page.tsx": "e11810c8e8bb655b4c63f30e2a0dea8f33aea7c5",
     "app/api/student/reading/submit/route.ts": "21bd1f8d4ec36d4636cd4ecc7041b9d4957e9c79",
     "app/api/student/vocabulary/route.ts": "5ced2a9bd3ae34f872676636df4d2c3d23eed074",
     "app/dashboard/library/page.tsx": "28a2c9e7422b6b98571cf69d4ed5514c60eae552",
