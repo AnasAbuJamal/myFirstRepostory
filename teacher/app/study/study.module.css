@@ -1,0 +1,61 @@
+.study {min-height:100dvh;background:#f4f4ed;color:#183c32;overflow-wrap:anywhere}
+.study button {cursor:pointer}
+.study button:disabled {cursor:default;opacity:.68;transform:none}
+.study button:focus-visible,.study input:focus-visible,.study a:focus-visible {outline:3px solid #cb9535;outline-offset:4px}
+.head,.tools,.finish {display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.head {background:#153e33;color:#fffdf5;padding:1rem max(5%,(100% - 1150px)/2)}
+.brand {font:700 1.55rem Georgia,serif;letter-spacing:-.04em;margin-right:auto}
+.balance {color:#ffe3a4;font-weight:700;font-variant-numeric:tabular-nums}
+.tools button {background:transparent;border:1px solid #94ac9e;color:white;border-radius:8px;padding:.52rem .9rem}
+.grid {display:grid;grid-template-columns:minmax(210px,275px) minmax(0,1fr);gap:clamp(24px,4vw,65px);max-width:1150px;width:90%;margin:clamp(22px,5vw,60px) auto;padding-bottom:60px}
+.sidebar section {border-top:1px solid #ccd7cc;padding:24px 0}
+.sidebar h2 {font-size:1.75rem;margin:0 0 22px}
+.sidebar h3 {font:700 1.2rem/1.35 Georgia,serif;margin:7px 0}
+.sidebar p,.sidebar small,.login p,.finish span {color:#52685d}
+.sidebar small {font-size:.88rem}
+.chapter,.option {display:flex;gap:12px;align-items:center;padding:13px;text-align:left;border:1px solid transparent;color:#204b3b;background:transparent;border-radius:10px;width:100%;margin-top:12px}
+.chapter span,.option span {display:grid;place-items:center;border-radius:50%;width:28px;height:28px;background:#e6eee5;flex-shrink:0;font-weight:700}
+.chapter[aria-current],.chapter:hover,.option:hover,.option[data-correct=true] {background:#dce9dc;border-color:#adc7b3}
+.chapter[aria-current] span,.option[data-correct=true] span {background:#236049;color:white}
+.reader {outline:none;scroll-margin-top:16px}
+.paper,.login {background:#fffefb;border:1px solid #dbe2d6;border-radius:18px;padding:clamp(22px,5vw,64px);box-shadow:0 12px 38px #1a413209}
+.label {font-weight:700;font-size:.76rem;color:#865a22;text-transform:uppercase;letter-spacing:.12em}
+.study h1 {font-size:clamp(2rem,4.2vw,3.4rem);margin:10px 0 28px;line-height:1.14}
+.reading {white-space:pre-line;font:1.22rem/1.85 Georgia,serif;color:#2b3932}
+.card,.practice {margin-top:32px}
+.card {padding:24px;background:#f0f4eb;border-radius:12px;border-left:4px solid #b19353}
+.paper h2 {font:700 1.35rem/1.4 Georgia,serif;margin:.45rem 0 .85rem}
+.card p,.practice p {margin:10px 0 0}
+.link {border:none;padding:4px 0;background:transparent;text-decoration:underline;text-underline-offset:3px;font-weight:600;text-align:left;color:#245d48}
+.option {border-color:#cbd8cf}
+.option[aria-pressed=true][data-correct=false] {background:#fff0de;border-color:#dbac73}
+.finish {border-top:1px solid #dbe2d6;margin-top:30px;padding-top:22px}
+.finish span {flex:1 1 180px;font-size:.9rem}
+.finish strong {color:#24614c}
+.login {margin:clamp(32px,9vh,110px) auto;width:min(90%,540px);padding:clamp(24px,5vw,48px)}
+.login h1 {font-size:clamp(2rem,5vw,2.65rem);margin-bottom:14px}
+.login label {font-weight:700;display:block;margin-top:25px}
+.login input {display:block;width:100%;padding:14px;border:1px solid #a4b8a9;border-radius:8px;margin:8px 0 16px;background:white;font-size:16px}
+.login button {width:100%;padding:14px}
+.error {color:#842e18;background:#fff0e8;padding:12px;border-radius:6px}
+@media(max-width:740px){
+ .grid{grid-template-columns:100%;gap:10px}
+ .sidebar section {padding:16px 0}
+ .sidebar h2 {margin:0 0 12px}
+ .head {gap:12px}
+ .tools {width:100%;gap:8px}
+ .tools button {flex:1}
+ .reading {font-size:1.1rem;line-height:1.7}
+ .finish button {width:100%}
+ .card {padding:16px}
+}
+.row {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.card form {margin-bottom:14px}
+.card input {display:block;width:100%;border:1px solid #759082;border-radius:8px;font-size:16px;background:white;color:#183c32;margin:6px 0 12px;padding:12px}
+.card form button {font-size:.95rem;padding:10px 16px}
+.notice {margin-bottom:16px;padding:20px 24px;border-radius:14px;background:#fffefb;border:1px solid #dbe2d6}
+.notice h2 {font:700 1.23rem Georgia,serif;margin:0 0 10px}
+.notice summary {cursor:pointer;padding:8px 0;color:#245d48;font-weight:600}
+.notice time {display:inline-block;color:#805418;font-size:.9rem}
+.notice p {white-space:pre-line;margin:8px 0;line-height:1.55}
+.notice small {color:#52685d}
