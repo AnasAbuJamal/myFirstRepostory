@@ -43,3 +43,20 @@ jobs:
             assert.equal(m.outputSha256,createHash("sha256").update(readFileSync("dist/index.html")).digest("hex"));
             console.log("Verified build manifest:",m.passes.length,"patches,",m.syntaxCheckedScripts,"scripts");
           '
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install pinned browser test environment
+        run: |
+          python -m pip install playwright==1.57.0
+          python -m playwright install --with-deps chromium
+      - name: Smoke test integrated build at three viewport sizes
+        run: python qa/pass39/browser.py dist/index.html qa-screenshots
+      - name: Retain browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanguard-browser-screenshots
+          path: vanguard/qa-screenshots/*.png
+          retention-days: 7
+          if-no-files-found: warn
