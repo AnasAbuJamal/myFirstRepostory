@@ -1,0 +1,16 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync(process.argv[2],'utf8');
+const i=s.indexOf('function normalizeCamera09('),j=s.indexOf('function vehicleAvailability54(',i);
+assert.ok(i>=0&&j>i,'camera preferences controller missing');
+const c=vm.createContext({});vm.runInContext(s.slice(i,j),c);
+const norm=x=>JSON.parse(JSON.stringify(c.normalizeCamera09(x)));
+assert.deepEqual(norm(null),{sensitivity:1,fov:68,invertY:false,reducedMotion:false});
+assert.deepEqual(norm({sensitivity:9,fov:1,invertY:'false',reducedMotion:true}),{sensitivity:2,fov:60,invertY:false,reducedMotion:true});
+assert.deepEqual(norm({sensitivity:NaN,fov:Infinity}),norm(null));
+assert.equal(c.cameraFov09('foot',norm({fov:90})),90);assert.equal(c.cameraFov09('plane',norm(null)),76);
+const p={yaw:0,pitch:0};c.lookCamera09(p,100,50,norm(null));assert.ok(Math.abs(p.yaw+.24)<1e-10&&Math.abs(p.pitch+.12)<1e-10);
+p.yaw=0;p.pitch=0;c.lookCamera09(p,100,50,norm({sensitivity:2,invertY:true}));assert.ok(Math.abs(p.yaw+.48)<1e-10&&Math.abs(p.pitch-.24)<1e-10);
+c.lookCamera09(p,0,100000,norm({invertY:true}));assert.equal(p.pitch,1.4);
+let before=JSON.stringify(p);c.lookCamera09(p,NaN,0,norm(null));assert.equal(JSON.stringify(p),before);
+assert.match(s,/data-g54="settings"/);assert.match(s,/id="g54fov09"/);assert.match(s,/id="g54sensitivity09"/);
+console.log('PASS: camera defaults, validation, clamping, aircraft FOV, sensitivity, invert, pitch limit, nonfinite deltas, settings UI');
