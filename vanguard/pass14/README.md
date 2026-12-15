@@ -1,0 +1,4 @@
+# Pass 14 — Streetscape
+Build: node build.mjs Pass13.html Pass14.html.
+Adds visual pedestrian crossing markings, sidewalk joints, planted setbacks and decorative lamp models to the existing streets13 generator. Indexed BufferGeometry batches per material; no third-party assets copied. Reference: https://threejs.org/manual/pages/optimize-lots-of-objects.html.
+Chromium 1280x800 with WebGL disabled: identical seeded Cedar Vale plot 11053, both versions capacity 720, workers 60, jobs 180, power 240, demand 90, tax 48, materials 8; all 16 lot assignments identical; no page errors. Actual matching city screenshots captured. Lamps are decorative, not dynamic light sources. Walking collision checks, other terrain configurations and GPU performance not tested. Full HTML distributed separately. Next: improve existing city visual depth and optimize software rendering.
