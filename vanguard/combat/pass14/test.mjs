@@ -1,0 +1,12 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync(process.argv[2],'utf8'),i=s.indexOf('function syncNpcVisual14('),j=s.indexOf('function tickGrand54(',i);assert.ok(i>=0&&j>i,'NPC visual lifecycle missing');
+const c=vm.createContext({});vm.runInContext(s.slice(i,j),c);
+const make=()=>({hp:10,kind:'foot',pos:{x:0,z:0},mesh:{visible:true,position:{x:0,z:0,copy(p){Object.assign(this,p)}}},legs:[{rotation:{x:0}},{rotation:{x:0}}]});
+const dt=1/30,u=make();c.syncNpcVisual14(u,dt);assert.equal(u.visual14.state,'idle');assert.equal(u.visual14.blend,0);
+u.pos.x=.4;c.syncNpcVisual14(u,dt);assert.equal(u.visual14.state,'moving');assert.ok(u.visual14.blend>0&&u.visual14.blend<1);const phase=u.visual14.phase;
+c.syncNpcVisual14(u,dt);assert.equal(u.visual14.state,'idle');assert.equal(u.visual14.phase,phase);assert.ok(u.visual14.blend>0);
+for(let n=0;n<60;n++)c.syncNpcVisual14(u,dt);assert.equal(u.visual14.blend,0);assert.equal(u.legs[0].rotation.x,0);
+u.pos.x+=.4;c.syncNpcVisual14(u,dt);u.hp=0;c.syncNpcVisual14(u,dt);assert.equal(u.mesh.visible,false);assert.equal(u.visual14.state,'inactive');assert.equal(u.legs[0].rotation.x,0);
+const v=make();c.syncNpcVisual14(v,dt);assert.notEqual(v.visual14,u.visual14);assert.equal(v.mesh.visible,true);
+const before=JSON.stringify(v.visual14);c.syncNpcVisual14(v,NaN);assert.equal(JSON.stringify(v.visual14),before);
+console.log('PASS: displacement-based animation, smooth idle transition, inactive visibility, per-unit isolation, invalid delta');
