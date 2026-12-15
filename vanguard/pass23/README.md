@@ -1,0 +1,6 @@
+# Pass 23 — Capital city graphics study
+Build: node build.mjs Pass22.html Pass23.html.
+Scope: existing Academy capital. Original procedural half-float environment, PMREM prefilter, stone normal map, window and roof material response, 2048 shadow map and lighting adjustments for WebGL. Experimental GPU path: NOT runtime verified. Compatibility path adds a revised sky gradient, face shading and approximate ground shadows derived from existing capital footprints.
+Chromium 1280x800 in-memory fixture: WebGL2 context creation failed (BindToCurrentSequence failed), including SwiftShader request. Both before and after ran compatibility renderer; 6 stations, 9 chunks, spawn [0,1.78,17], XP 100000, treasury 1000000, no page errors. Actual screenshots captured; modest visual improvement, not proof of GPU graphics. No FPS claim or full gameplay regression. No external assets or dependencies.
+References: https://threejs.org/docs/pages/DirectionalLight.html ; https://threejs.org/manual/pages/shadows.html ; https://threejs.org/docs/pages/MeshStandardMaterial.html ; https://archive.threejs.org/docs/api/en/extras/PMREMGenerator.html.
+Next: verify WebGL on a capable GPU, then replace capital-only primitive trees and building materials with detailed assets. Full standalone HTML and screenshots distributed separately.
