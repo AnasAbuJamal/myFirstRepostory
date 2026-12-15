@@ -1,0 +1,10 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync(process.argv[2],'utf8'),i=s.indexOf('function objectiveStatus27('),j=s.indexOf('function hud54(',i);assert.ok(i>=0&&j>i,'objective helper missing');
+const c=vm.createContext({});vm.runInContext(s.slice(i,j),c);
+const sample={i:0,name:'A · Garden',owner:0,capture:.75};assert.equal(c.objectiveStatus27(sample,0).label,'ALLY · 75%');assert.equal(c.objectiveStatus27(sample,0).short,'Garden');
+assert.equal(c.objectiveStatus27({...sample,owner:1,capture:-.8},0).label,'RIVAL · 80%');assert.equal(c.objectiveStatus27({...sample,owner:-1,capture:0},0).label,'NEUTRAL · 0%');assert.equal(c.objectiveStatus27({...sample,owner:99,capture:NaN},0).label,'UNKNOWN · Unavailable');assert.equal(c.objectiveStatus27({...sample,capture:2},0).percent,100);assert.equal(c.objectiveStatus27({},1).name,'Objective 2');
+for(const [v,t] of [[0,'08:00'],[60,'07:00'],[479.1,'00:01'],[480,'00:00'],[900,'00:00'],[-1,'08:00'],[NaN,'—:—'],[Infinity,'—:—']])assert.equal(c.matchTime27(v),t);
+let replacements=0;const doc={createElement(tag){return {tag,children:[],append(...x){this.children.push(...x)}}},createTextNode(text){return {text}}};const root={dataset:{},ownerDocument:doc,replaceChildren(...x){replacements++;this.children=x;}};
+assert.equal(c.updateObjectives27(root,[sample]),true);const first=root.children[0];for(let n=0;n<120;n++)assert.equal(c.updateObjectives27(root,[sample]),false);assert.equal(root.children[0],first);assert.equal(replacements,1);assert.equal(c.updateObjectives27(root,[{...sample,capture:.8}]),true);assert.equal(replacements,2);assert.equal(root.children[0].children[1].children[1].textContent,'ALLY · 80%');
+const map={dataset:{},ownerDocument:doc,replaceChildren(...x){this.children=x;}};c.updateObjectives27(map,[{...sample,name:'<b>Literal</b>'}],true);assert.equal(map.children[0].textContent,'<b>Literal</b> — ALLY');
+assert.match(s,/role="group" aria-label="Match objective status"/);console.log('PASS: objective labels, invalid data, timer bounds, 120 unchanged updates avoided, changed-state refresh, literal text rendering');
