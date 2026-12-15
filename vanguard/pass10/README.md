@@ -1,0 +1,4 @@
+# Pass 10 — World atlas
+Build: node build.mjs Pass09.html Pass10.html.
+Higher-resolution cached map texture, existing ownership/coast boundaries, stronger city and selection markers, revised colors and map legend. Canvas techniques: https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/lineTo. No external assets or new game rules.
+Chromium 1280x800 software renderer: both versions loaded via set_content after direct file and localhost navigation were blocked; Earth map, zoom to selection, Whole Earth and Capital passed without page errors. Before/after screenshots captured. Final legend and help spacing inspected. Hardware GPU path and smaller screens not tested. Boundary and marker enhancements are software-renderer specific; colors and legend are shared. Full HTML and screenshots distributed separately. Next: refine existing city planning interface and existing construction visualization.
