@@ -1,0 +1,12 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync(process.argv[2],'utf8'),i=s.includes('function resetNpcPose15(')?s.indexOf('function resetNpcPose15('):s.indexOf('function syncNpcVisual14('),j=s.indexOf('function tickGrand54(',i);assert.ok(i>=0&&j>i);
+const c=vm.createContext({});vm.runInContext(s.slice(i,j),c);
+const make=()=>{const knee={name:'kneeL',rotation:{x:0}},arm={rotation:{x:-.35}},leg={rotation:{x:0},children:[knee],parent:{getObjectByName:()=>arm}};return {hp:10,kind:'foot',phase:4,pos:{x:0,y:0,z:0},mesh:{visible:true,position:{x:0,y:0,z:0,copy(p){Object.assign(this,p)}}},legs:[leg],knee,arm};};
+const u=make(),dt=1/30;u.pos.x=.4;c.syncNpcVisual14(u,dt);assert.equal(u.visual14.state,'moving');assert.ok(u.knee.rotation.x>0);assert.notEqual(u.arm.rotation.x,-.35);
+u.hp=0;c.syncNpcVisual14(u,dt);assert.equal(u.mesh.visible,false);assert.equal(u.legs[0].rotation.x,0);assert.equal(u.knee.rotation.x,0,'inactive knee must reset');assert.equal(u.arm.rotation.x,-.35,'inactive arm must reset');
+u.hp=10;u.pos.x=20;c.syncNpcVisual14(u,dt);assert.equal(u.mesh.visible,true);assert.equal(u.visual14.state,'idle','reactivated mesh must not animate a teleport');assert.equal(u.visual14.blend,0);assert.equal(u.mesh.position.x,20);
+u.pos.x=NaN;c.syncNpcVisual14(u,dt);assert.equal(u.mesh.visible,false);assert.equal(u.visual14.state,'invalid');assert.equal(u.mesh.position.x,20,'invalid coordinate must not reach renderer');
+u.pos.x=40;c.syncNpcVisual14(u,dt);assert.equal(u.mesh.visible,true);assert.equal(u.visual14.state,'idle');assert.equal(u.mesh.position.x,40);
+u.pos.x+=.4;c.syncNpcVisual14(u,dt);assert.equal(u.visual14.state,'moving');assert.ok(u.visual14.blend>0);
+const v=make();c.syncNpcVisual14(v,dt);assert.equal(v.visual14.state,'idle');assert.notEqual(u.visual14,v.visual14);
+console.log('PASS: all joint resets, reactivation, nonfinite position isolation, visual resynchronization and per-model state');
