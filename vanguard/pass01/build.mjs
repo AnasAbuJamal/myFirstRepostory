@@ -1,0 +1,10 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+const [input, output] = process.argv.slice(2);
+if (!input || !output || input === output) throw new Error('Usage: node build.mjs original.html updated.html');
+const source = readFileSync(input,'utf8');
+const start = source.indexOf('function facade(p,x,z,w,d,h,kind=');
+const end = source.indexOf('\nfunction tree(',start);
+if(start < 0 || end < 0) throw new Error('Compatible facade generator not found.');
+const kit = readFileSync(new URL('./architecture.js',import.meta.url),'utf8');
+writeFileSync(output,source.slice(0,start)+kit.trimEnd()+source.slice(end),'utf8');
+console.log('Built '+output);
