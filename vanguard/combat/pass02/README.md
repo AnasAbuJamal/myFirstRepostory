@@ -1,0 +1,9 @@
+# Combat pass 02 — Input and battle lifecycle
+
+Build: `node build.mjs CombatPass01.html CombatPass02.html`. Run `node build.mjs --test` for the embedded unit tests. The patch requires Pass01 and fails on unexpected anchors.
+
+Original per-match input adapter tracks physical key identities while preserving logical bindings, handles dual Shift keys, ignores repeated keydowns, clears held input on overlay changes, blur, visibility changes, pointer-lock release and match exit. Global pointer release/cancel clears held pointer state. Tab navigates the pause/map menu natively; M remains the map toggle. No changes to equipment balance, game rules, or movement speed. References: https://threejs.org/manual/pages/game.html ; https://github.com/mrdoob/three.js/blob/dev/examples/games_fps.html ; https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key . No external code copied.
+
+Checks on available older standalone baseline: embedded Node tests passed; six inline scripts passed node --check. Chromium headless compatibility renderer 1280x800: six Academy stations, nine chunks, standard 84-unit practice scenario, keyboard movement state, Shift release, pause clears held keys and freezes clock, native Tab focus, M map open/close, synthetic pointer cancellation/release and blur, restart resets elapsed/input, exit to capital, no page errors. Actual pause screenshot captured separately. Browser inspection hook used only in test fixture, not distributed game. Hardware pointer-lock, mobile, gamepads and latest Pass26 full build remain unverified. Original source still missing from branch; do not overwrite Pass26 with this earlier prototype.
+
+Progress: 2/43 scoped prototype passes (4.7% provisional), not a measured percentage of feature completion. Next: lifecycle regression and latest source integration, then movement/physics. No additional gameplay features introduced.
