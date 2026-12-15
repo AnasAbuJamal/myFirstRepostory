@@ -1,0 +1,11 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const [input,output]=process.argv.slice(2);
+if(!input||!output||input===output)throw Error('Usage: node build.mjs Pass03.html Pass04.html');
+let html=readFileSync(input,'utf8');
+const css=readFileSync(new URL('./hud.css',import.meta.url),'utf8');
+const anchor='dock=function(){oldDock54();';
+if(html.split(anchor).length!==2||html.split('</head>').length!==2)throw Error('Expected Pass03 HUD anchors');
+html=html.replace('</head>',`<style id="hud04-style">${css}</style></head>`);
+html=html.replace(anchor,`dock=function(){E('game25').classList.toggle('hud04',['capital','explore','map'].includes(mode)&&view!=='flight'&&!ground27&&!grand54&&!(b&&!b.finished));oldDock54();`);
+html=html.replace('</body>',`<script id="hud04-layout">(()=>{const game=document.getElementById('game25'),nav=document.getElementById('nav29'),mini=document.getElementById('miniBox25'),dock=document.getElementById('dock25');function layout(){if(!game.classList.contains('hud04')||nav.hidden)return;const top=Math.ceil(nav.getBoundingClientRect().bottom)+7,bottom=Math.floor((mini.hidden?dock:mini).getBoundingClientRect().top)-7;game.style.setProperty('--hud04-tools-top',top+'px');game.style.setProperty('--hud04-tools-height',Math.max(0,bottom-top)+'px');}const observer=new ResizeObserver(layout);[game,nav,mini,dock].forEach(el=>observer.observe(el));new MutationObserver(layout).observe(game,{attributes:true,attributeFilter:['class']});window.addEventListener('resize',layout);layout();})();</script></body>`);
+writeFileSync(output,html,'utf8');
