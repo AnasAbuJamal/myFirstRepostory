@@ -1,0 +1,12 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync(process.argv[2],'utf8'),i=s.indexOf('function queueNotice12('),j=s.indexOf('function notice54(',i);assert.ok(i>=0&&j>i,'notification queue missing');
+const c=vm.createContext({});vm.runInContext(s.slice(i,j),c);
+const a={paused:false,finished:false,notice:0};
+assert.equal(c.queueNotice12(a,'Ready'),true);assert.equal(c.queueNotice12(a,'Ready'),false);assert.equal(c.queueNotice12(a,'Recharging'),true);assert.equal(a.notice,3);assert.equal(a.notices12.current,'Ready');
+c.stepNotice12(a,1);assert.equal(a.notice,2);a.paused=true;c.stepNotice12(a,1);assert.equal(a.notice,2);assert.equal(c.visibleNotice12(a),'');a.paused=false;assert.equal(c.visibleNotice12(a),'Ready');
+c.stepNotice12(a,2);assert.equal(c.visibleNotice12(a),'Recharging');assert.equal(a.notice,3);
+for(let n=0;n<12;n++)c.queueNotice12(a,'Message '+n);assert.equal(a.notices12.pending.length,4);assert.equal(c.queueNotice12(a,' '),false);assert.equal(c.queueNotice12(a,null),false);
+c.stepNotice12(a,NaN);assert.equal(a.notice,3);a.finished=true;c.stepNotice12(a,1);assert.equal(a.notice,0);assert.equal(a.notices12.pending.length,0);assert.equal(c.visibleNotice12(a),'');assert.equal(c.queueNotice12(a,'Late'),false);
+const b={paused:false,finished:false,notice:0};assert.equal(c.visibleNotice12(b),'');c.queueNotice12(b,'New match');c.stepNotice12(b,3);assert.equal(c.visibleNotice12(b),'');assert.equal(b.notice,0);
+assert.match(s,/id="g54notice"[^>]*role="status"[^>]*aria-live="polite"/);
+console.log('PASS: ordered notifications, duplicate suppression, pause, bounded queue, expiry, terminal cleanup, new match isolation, accessible status');
