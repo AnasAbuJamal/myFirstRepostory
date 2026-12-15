@@ -10,3 +10,8 @@ u.pos.x+=.4;c.syncNpcVisual14(u,dt);u.hp=0;c.syncNpcVisual14(u,dt);assert.equal(
 const v=make();c.syncNpcVisual14(v,dt);assert.notEqual(v.visual14,u.visual14);assert.equal(v.mesh.visible,true);
 const before=JSON.stringify(v.visual14);c.syncNpcVisual14(v,NaN);assert.equal(JSON.stringify(v.visual14),before);
 console.log('PASS: displacement-based animation, smooth idle transition, inactive visibility, per-unit isolation, invalid delta');
+const rich=make(),knee={name:'kneeL',rotation:{x:0}},arm={rotation:{x:-.35}};
+rich.legs[0].children=[knee];rich.legs[0].parent={getObjectByName:()=>arm};rich.phase=3*Math.PI/2;rich.pos.x=.4;
+c.syncNpcVisual14(rich,dt);assert.ok(knee.rotation.x>0,'integrated knee animation preserved');assert.ok(arm.rotation.x>-.35,'integrated arm animation preserved');
+for(let n=0;n<60;n++)c.syncNpcVisual14(rich,dt);assert.equal(knee.rotation.x,0);assert.equal(arm.rotation.x,-.35);
+console.log('PASS: articulated NPC rig compatibility');
