@@ -1,0 +1,4 @@
+# Pass 17 — Highways
+Build: node build.mjs Pass16.html Pass17.html
+Improves existing asphalt colors, edge and center markings, network stats and route information layout. No road graph or simulation changes; shoulders, terrain alignment and vehicle behavior are unchanged. Reference: https://threejs.org/docs/pages/BufferGeometry.html.
+Chromium 1280x800, software renderer: both versions 1002 destinations, 3482 road segments, identical selected route and Cedar Vale road curves, city economic stats unchanged, destination dialog opened, map and highway overlay activated, zero page errors. Route tested from Cedar Vale to capital. Screenshots captured from actual game. Other routes, vehicle controls, mobile and hardware GPU not tested. Standalone HTML distributed separately. Next: improve existing city navigator and waypoint presentation.
