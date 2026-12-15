@@ -1,0 +1,4 @@
+# Pass 09 — Architecture materials and foliage
+Build: node build.mjs Pass08.html Pass09.html
+Original seeded 256x128 masonry texture with mortar joints and block color variation. World-scale UVs for WebGL wall bodies and affine projected masonry patterns for nearby software walls. More detailed nearby broadleaf canopy geometry in software renderer. Existing game rules unchanged. No third-party assets. Reference: https://threejs.org/manual/pages/textures.html and https://threejs.org/docs/pages/SphereGeometry.html.
+Chromium compatibility renderer test, 1280x800: both versions 2,665 meshes, 1,733 culled, 6 stations, 9 chunks, map and capital return successful, no page errors. Polygon submissions 14,650 to 14,770. 12 synchronous CPU rendering samples after warmup: before 68.6–96.8ms, after 82.4–114.9ms. GPU path and other cities untested. Full HTML distributed separately. Next: optimize software texture overhead and improve existing strategic map presentation. 
