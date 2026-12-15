@@ -1,0 +1,8 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync(process.argv[2],'utf8'),i=s.indexOf('function sampleFrame18('),j=s.indexOf('function aircraftCamera24(',i);assert.ok(i>=0&&j>i);assert.ok(s.includes('long35'),'long-interval diagnostic missing');const c=vm.createContext({});vm.runInContext(s.slice(i,j),c);
+const measure=intervals=>{const a={};let t=0;c.sampleFrame18(a,t,true);for(const dt of intervals){t+=dt;c.sampleFrame18(a,t,true);}return a;};
+let a=measure(Array(60).fill(1000/60));if(!a.perf18.report)a=measure(Array(61).fill(1000/60));assert.equal(a.perf18.report.long35,0);assert.ok(Math.abs(a.perf18.report.rate-60)<1e-7);
+a=measure([...Array(45).fill(20),60,80]);assert.equal(a.perf18.report.long35,2);assert.equal(a.perf18.report.samples35,47);assert.equal(a.perf18.report.worst,80);assert.equal(a.perf18.long35,0);
+a=measure(Array(20).fill(50));assert.equal(a.perf18.report.long35,0);a=measure(Array(10).fill(100));assert.equal(a.perf18.report.long35,10);assert.equal(a.perf18.report.rate,10);
+c.sampleFrame18(a,1100,false);assert.equal(a.perf18.report,null);assert.equal(a.perf18.long35,0);c.sampleFrame18(a,1200,true);c.sampleFrame18(a,1260,true);assert.equal(a.perf18.long35,1);c.sampleFrame18(a,5000,true);assert.equal(a.perf18.report,null);assert.equal(a.perf18.long35,0);c.sampleFrame18(a,NaN,true);assert.equal(a.perf18.last,null);assert.equal(a.perf18.long35,0);
+assert.match(s,/Long intervals exceed 50 ms/);assert.match(s,/r\.long35\+' long'/);console.log('PASS: long-interval count, sample count, threshold boundary, steady/mixed cadence, pause and discontinuity resets');
