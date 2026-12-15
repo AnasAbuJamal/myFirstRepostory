@@ -1,0 +1,6 @@
+# Pass 11 — City planner
+Build: node build.mjs Pass10.html Pass11.html
+Scope: existing city planner only. Responsive lot grid, original inline SVG building schematics, status legend, construction progress and compact economy summary. No changes to catalog, costs, timing or economic functions.
+Chromium compatibility renderer, 1280×800: both versions founded Cedar Vale on plot 11053 through the original UI, constructed housing, power and park, then queued commercial construction. The existing test API advanced elapsed time. Both produced identical city data: 996857 gold, 125 materials, population 80, housing capacity 240, power 120, 18 seconds remaining on commercial construction. No page errors. Map return passed through existing navigation function. Screenshots captured directly from both versions. Mobile, keyboard accessibility and full 3D city visits remain untested. Standalone HTML and screenshots provided separately.
+References: https://developer.mozilla.org/en-US/docs/Web/SVG/Guides/SVG_in_HTML and https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/progressbar_role. No external art copied.
+Next: improve the existing 3D city visualization and distinguish building types using the same lots and economy.
