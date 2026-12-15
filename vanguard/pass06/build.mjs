@@ -1,0 +1,14 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const [input,output]=process.argv.slice(2);if(!input||!output||input===output)throw Error('Usage: node build.mjs Pass05.html Pass06.html');
+let s=readFileSync(input,'utf8');function replace(a,b){if(s.split(a).length!==2)throw Error('Nonunique anchor: '+a.slice(0,80));s=s.replace(a,b);}
+replace("let torso=box25(p,uniform,0,1.02,0,.48,.67,.34);box25(p,dark,0,1.02,.21,.38,.45,.15);box25(p,dark,0,.79,0,.52,.10,.37);for(let x of [-.14,.14])box25(p,dark,x,1.07,-.20,.13,.23,.09);mesh(p,ball,'#c6a88c',0,1.53,0,.16,.19,.16);mesh(p,ball,dark,0,1.66,0,.21,.12,.21);",`// Pass 06: stylized, original procedural character shapes.
+let tone=side===0?'#d6b69a':'#b68e71',seam=side===0?'#78a2b5':'#bf9479';
+box25(p,uniform,0,1.08,0,.47,.58,.34);box25(p,dark,0,.82,0,.48,.14,.33);
+box25(p,dark,0,1.06,.18,.34,.39,.12);box25(p,seam,0,1.21,-.176,.36,.14,.055);
+for(let x of [-.14,.14]){box25(p,dark,x,1.02,-.205,.12,.18,.085);box25(p,seam,x,1.13,-.245,.12,.045,.035);}
+mesh(p,cyl,tone,0,1.37,0,.083,.10,.083);mesh(p,ball,tone,0,1.55,0,.145,.185,.145);mesh(p,ball,dark,0,1.665,0,.181,.115,.18);box25(p,dark,0,1.62,-.035,.32,.045,.34);
+box25(p,'#283139',0,1.565,-.132,.235,.061,.055);`);
+replace("box25(pivot,dark,0,-.20,0,.19,.40,.21);box25(pivot,uniform,0,-.36,-.015,.20,.16,.23);box25(pivot,dark,0,-.48,0,.17,.22,.19);box25(pivot,'#303632',0,-.58,-.06,.21,.17,.33);p.add(pivot);limbs.push(pivot)",`box25(pivot,dark,0,-.15,0,.18,.32,.19);let knee=new THREE.Group();knee.name=x<0?'kneeL06':'kneeR06';knee.position.y=-.31;pivot.add(knee);box25(knee,uniform,0,0,-.015,.19,.16,.20);box25(knee,dark,0,-.15,0,.16,.24,.18);box25(knee,'#303632',0,-.285,-.06,.20,.15,.32);box25(knee,'#4a5354',0,-.347,-.06,.205,.035,.33);p.add(pivot);limbs.push(pivot)`);
+replace("box25(a,uniform,0,-.15,0,.17,.30,.19);box25(a,dark,0,-.35,-.015,.14,.23,.16);mesh(a,ball,'#b99c80',0,-.48,-.02,.075,.085,.075);",`mesh(a,ball,uniform,0,-.075,0,.117,.12,.115);box25(a,uniform,0,-.17,0,.15,.24,.16);box25(a,seam,0,-.12,-.086,.14,.045,.025);box25(a,dark,0,-.35,-.015,.14,.23,.16);mesh(a,ball,tone,0,-.48,-.02,.07,.082,.071);`);
+replace("u.mesh.position.copy(u.pos);for(let [j,leg] of u.legs.entries())leg.rotation.x=moving?Math.sin(a.elapsed*9+u.phase+j*Math.PI)*.5:0;}",`u.mesh.position.copy(u.pos);for(let [j,leg] of u.legs.entries()){let phase=a.elapsed*9+u.phase+j*Math.PI,wave=moving?Math.sin(phase):0,knee=leg.children.find(o=>o.name.startsWith('knee'));leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,wave*.43,13,dt);if(knee)knee.rotation.x=THREE.MathUtils.damp(knee.rotation.x,moving?Math.max(0,-wave)*.38:0,14,dt);let arm=leg.parent.getObjectByName(j===0?'armL51':'armR51');if(arm)arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,-.35-wave*.22,12,dt);}}`);
+writeFileSync(output,s,'utf8');
