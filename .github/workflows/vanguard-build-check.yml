@@ -52,11 +52,16 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Smoke test integrated build at three viewport sizes
         run: python qa/pass39/browser.py dist/index.html qa-screenshots
+      - name: Run extended stability test against integrated build
+        run: python qa/pass40/stability.py dist/index.html qa-stability-screenshots
       - name: Retain browser screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vanguard-browser-screenshots
-          path: vanguard/qa-screenshots/*.png
+          path: |
+            vanguard/qa-screenshots/*.png
+            vanguard/qa-stability-screenshots/*.png
+            vanguard/dist/build-info.json
           retention-days: 7
           if-no-files-found: warn
