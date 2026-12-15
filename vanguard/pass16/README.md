@@ -1,0 +1,4 @@
+# Pass 16 — Urban lighting
+Build: node build.mjs Pass15.html Pass16.html
+Adds cached approximate building occlusion on existing terrain and road polygons, directional face shading, and a city-centered WebGL shadow camera. No additional meshes or external assets. Reference: https://threejs.org/manual/pages/shadows.html and https://threejs.org/docs/pages/DirectionalLight.html.
+Chromium 1280x800 with WebGL disabled: Cedar Vale plot 11053 rendered before/after; identical 16 lot assignments and statistics (capacity 720, workers 60, jobs 180, power 240, demand 90, materials 8, tax 48); no page errors. Actual matching city screenshots captured. Shadows in compatibility renderer are approximations based on bounding boxes, not exact geometry; hardware shadow path, other city layouts, full movement and performance not verified. Complete playable HTML and screenshots distributed separately; branch contains reproducible patch.
