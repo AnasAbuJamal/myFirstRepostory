@@ -1,0 +1,9 @@
+# Combat pass 01 — Simulation clock
+
+Build with `node build.mjs Pass26.html CombatPass01.html`. Self-test: `node build.mjs --test`. The build fails if the three expected source anchors differ. The full Pass26 HTML is not in the repository, so the integration was tested against the available earlier LumenVale-Vanguard-Combined-Arms(1).html only; do not substitute that earlier HTML for Pass26 in production.
+
+Original bounded 30 Hz accumulator, at most four updates per rendered frame, per-match clock, reset on overlay changes/blur/visibility changes. Existing game rules unchanged; frame-driven action processing, rendering interpolation and other systems remain for later work. No external code or assets copied. References: https://github.com/mrdoob/three.js/blob/dev/examples/games_fps.html and https://github.com/mas-bandwidth/gafferongames/blob/main/content/post/fix_your_timestep.md. Rapier character-controller documentation reviewed for future movement work, not imported.
+
+Checks on earlier baseline: Node self-tests passed at 15/30/60/144 simulated Hz, backlog cap, pause/reset, early stop and invalid deltas; all six inline scripts passed node --check. Chromium compatibility renderer at 1280x800: capital six stations/nine chunks, 40-unit practice start, deployment, pause, resume, command map freeze, exit to capital; no page errors. Actual screenshot captured and inspected locally. Hardware WebGL, restart, latest Pass26 integration and long match behavior not tested. No performance/FPS guarantee.
+
+Roadmap: one scoped prototype pass implemented and verified on available baseline (1/43 = 2.3% provisional), final latest-version integration pending. Next: obtain Pass26 full HTML, verify patch against it, audit lifecycle/input and document baseline. Preserve previous development passes.
