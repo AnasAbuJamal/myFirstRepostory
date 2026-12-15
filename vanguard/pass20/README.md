@@ -1,0 +1,4 @@
+# Pass 20 — Aviation presentation
+Build: node build.mjs Pass19.html Pass20.html.
+Scoped HTML and CSS improvements to airport directory, keyboard focus appearance, cockpit header, instrument panel sizing and typography. Existing mechanics and instrument computations unchanged. No new assets or dependencies.
+Chromium 1280×800 compatibility renderer, in-memory HTML test fixture because local URL navigation was blocked. Test-only inspection hook (not in distributed HTML) initialized a paused A-12 Trainer at the existing regional airport. Both versions showed airport 14570 operational, treasury 1,000,000, 140 km/h, 75 m AGL, heading 0°, throttle 57%, fuel 100%. Both returned to walking and hid the flight UI without page errors. No normal paid launch, active flying, GPU, mobile or construction tests. Screenshots and full HTML supplied separately. Next: existing educational interface and course navigation.
