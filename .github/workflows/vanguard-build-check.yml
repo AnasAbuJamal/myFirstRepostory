@@ -54,6 +54,8 @@ jobs:
         run: python qa/pass39/browser.py dist/index.html qa-screenshots
       - name: Run extended stability test against integrated build
         run: python qa/pass40/stability.py dist/index.html qa-stability-screenshots
+      - name: Test accessible keyboard controls
+        run: python qa/pass41/keyboard.py dist/index.html qa-keyboard-screenshots
       - name: Retain browser screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -62,6 +64,7 @@ jobs:
           path: |
             vanguard/qa-screenshots/*.png
             vanguard/qa-stability-screenshots/*.png
+            vanguard/qa-keyboard-screenshots/*.png
             vanguard/dist/build-info.json
           retention-days: 7
           if-no-files-found: warn
