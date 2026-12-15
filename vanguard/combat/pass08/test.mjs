@@ -1,0 +1,14 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync(process.argv[2],'utf8');const i=s.indexOf('function move54('),j=s.indexOf('function vehicleAvailability54(',i);const c=vm.createContext({collision54:()=>false,height54:()=>0});vm.runInContext(s.slice(i,j),c);
+assert.equal(typeof c.sprintCombat08,'function','stamina controller required');
+let p={vertical06:{grounded:true}};const dt=1/30;
+const step=(held,moving=true,crouch=false)=>c.sprintCombat08(p,held,moving,crouch,19,dt);
+assert.equal(step(true,false),19);assert.equal(p.stamina08.value,100);
+assert.equal(step(true),19*1.55);assert.ok(p.stamina08.value<100);
+for(let i=0;i<400;i++)step(true);assert.equal(p.stamina08.exhausted,true);assert.equal(step(true),19);assert.ok(p.stamina08.value>=0);
+for(let i=0;i<240;i++)step(false,false);assert.equal(p.stamina08.value,100);assert.equal(p.stamina08.exhausted,false);
+assert.equal(step(true,true,true),19);assert.equal(p.stamina08.value,100);
+p.vertical06.grounded=false;assert.equal(step(true),19);assert.equal(p.stamina08.value,100);
+p.vertical06.grounded=true;step(true);const value=p.stamina08.value;assert.equal(c.sprintCombat08(p,true,true,false,19,NaN),19);assert.equal(p.stamina08.value,value);
+c.resetStamina08(p);assert.equal(p.stamina08.value,100);
+console.log('PASS: stamina drain, idle guard, exhaustion, recovery, crouch and airborne guards, invalid delta, reset');
