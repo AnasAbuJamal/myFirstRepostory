@@ -1,0 +1,5 @@
+# Pass 38 — Keyboard focus and repeated interface transitions
+
+References: MDN HTMLElement.focus https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/focus and tabindex https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/tabindex . Focus existing overlay headings using tabindex=-1 when opening menus; retain prior result focus. No changes to gameplay or assets.
+
+Build: node build.mjs CombatPass37.html CombatPass38.html. Unit: node test.mjs CombatPass38.html. Browser: python browser.py <built HTML> <output directory>. RED on local Pass37, GREEN on Pass38. Eighteen prior Pass20–37 regression suites and six inline script syntax checks passed. Chromium compatibility renderer: three repeated menu cycles, real Tab/Enter navigation, settings reset and focus, narrow layout, controlled result/restart, exit, zero page errors. Three actual local screenshots. Full integrated build still unverified; git ls-remote failed DNS and GitHub reported no push workflow for Pass37. No deployment requested during prior Vercel quota cooldown. 38/43 planned passes (88.4% provisional); 23/43 last confirmed deployed (53.5%).
