@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(process.argv[2],'utf8');
+const i=html.indexOf('function collision54('),j=html.indexOf('function vehicleAvailability54(',i);assert.ok(i>=0&&j>i);
+const ctx=vm.createContext({limit54:800,height54:()=>2});vm.runInContext(html.slice(i,j),ctx);
+const a={blocks:[{x:5,z:0,w:.2,d:4}]},p={x:0,y:0,z:0};ctx.move54(a,p,10,0,.65);assert.ok(p.x<=4.25,"crossed wall: "+p.x);assert.equal(p.y,2);
+const q={x:0,y:0,z:0};ctx.move54({blocks:[]},q,3,4,.65);assert.ok(Math.abs(q.x-3)<1e-8&&Math.abs(q.z-4)<1e-8);
+const r={x:4.2,y:0,z:0};ctx.move54(a,r,1,1,.65);assert.ok(r.x<=4.25&&r.z>.9,'should slide along wall');
+const t={x:793,y:0,z:0};ctx.move54({blocks:[]},t,10,0,.65);assert.ok(t.x<=794);
+console.log('PASS: obstacle tunneling, unobstructed motion, sliding and arena edge');
