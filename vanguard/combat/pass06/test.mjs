@@ -1,0 +1,12 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync(process.argv[2],'utf8');const i=s.indexOf('function move54('),j=s.indexOf('function vehicleAvailability54(',i);const c=vm.createContext({collision54:()=>false,height54:(x,z)=>Math.max(0,x*.15)});vm.runInContext(s.slice(i,j),c);
+assert.equal(typeof c.stepVertical06,'function','vertical movement controller required');
+const make=()=>({pos:{x:0,y:0,z:0}}),dt=1/30;
+const step=(p,held)=>c.stepVertical06(p,p.pos.y,held,dt);
+let p=make();step(p,true);assert.ok(p.pos.y>0);let peak=p.pos.y;for(let i=0;i<90;i++){step(p,true);peak=Math.max(peak,p.pos.y);}assert.ok(peak>0.5&&peak<2);assert.equal(p.pos.y,0);assert.equal(p.vertical06.v,0);assert.equal(p.vertical06.grounded,true);
+step(p,false);step(p,true);assert.ok(p.pos.y>0,'new press jumps again');
+for(let i=0;i<3;i++)step(p,false);const before=p.vertical06.v;step(p,true);assert.ok(p.vertical06.v<before,'no double jump');
+let q=make();q.pos.x=10;step(q,false);assert.equal(q.pos.y,1.5);assert.ok(q.vertical06.grounded);
+q.pos.x=0;step(q,false);assert.ok(q.pos.y<1.5&&q.pos.y>0,'gravity on downward terrain');for(let i=0;i<60;i++)step(q,false);assert.equal(q.pos.y,0);
+c.resetVertical06(p);assert.equal(p.pos.y,0);assert.equal(p.vertical06.v,0);assert.ok(p.vertical06.grounded);
+console.log('PASS: jump, landing, held-key suppression, no double jump, slopes, gravity, reset');
