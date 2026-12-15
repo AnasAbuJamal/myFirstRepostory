@@ -1,0 +1,5 @@
+# Combat pass 11 — Health and recovery feedback
+
+Research: MDN ARIA progressbar and aria-valuetext documentation. Adds normalized health capacity, textual health states, accessible numeric and text indicators, and redeployment countdown. The display thresholds (25% critical and 75% healthy) are provisional visual labels only. Existing gameplay values and recovery duration unchanged.
+
+Build: node build.mjs CombatPass10.html CombatPass11.html. Test: node test.mjs CombatPass11.html. Screenshot test: python browser.py <built HTML> <output directory> with Python Playwright and Chromium installed. Uses the existing inspection API to inject synthetic health states, not hardware input. RED failed on earlier local Pass10 as expected; GREEN passed, along with local Pass08–10 regressions and six inline script syntax checks. Headless Chromium compatibility renderer verified 100% health, 20% critical, accessible attributes, paused redeployment, restored health and return to world; zero page errors. Four screenshots captured locally. Integrated Git build and live verification separate. No 3D assets modified. Progress target: 11/43 (25.6%) after integrated deployment passes.
