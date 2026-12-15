@@ -1,0 +1,5 @@
+# Pass 15 — Urban architectural detail
+Build: node build.mjs Pass14.html Pass15.html.
+Adds visual-only roof dormers, chimneys, parapets, rooftop service equipment, side windows, balcony ledges and industrial roof trim to existing districts. Uses shared box geometry in software mode and per-material InstancedMesh in WebGL. No external assets copied; references: https://threejs.org/docs/pages/InstancedMesh.html and https://threejs.org/manual/pages/optimize-lots-of-objects.html.
+Chromium compatibility renderer, 1280x800, same seeded Cedar Vale plot 11053: all 16 lot assignments and city stats identical, including capacity 720, workers 60, jobs 180, power 240, demand 90, tax 48, materials 8; no page errors in tested city overview. Before/after screenshots taken from the game. Hardware WebGL, collisions, close-up rendering and performance benchmarks not verified. Software path adds meshes and may cost more CPU. Full HTML supplied separately. No new gameplay systems.
+Next: improve existing city rendering performance and lighting/visual depth; review game context before implementation.
