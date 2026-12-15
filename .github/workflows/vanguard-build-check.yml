@@ -1,0 +1,45 @@
+name: Vanguard build check
+on:
+  push:
+    branches: [lumenvale-combat-engine]
+    paths:
+      - 'vanguard/**'
+      - '.github/workflows/vanguard-build-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vanguard-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: vanguard
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build all patches and run bundled tests
+        run: npm run build
+        env:
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+      - name: Verify generated release manifest
+        run: |
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import {readFileSync} from "node:fs";
+            import {createHash} from "node:crypto";
+            const m=JSON.parse(readFileSync("dist/build-info.json","utf8"));
+            assert.equal(m.commit,process.env.GITHUB_SHA);
+            assert.equal(m.passes.length,26+m.combatPasses);
+            assert.equal(m.passes.at(-1),"combat-pass"+String(m.combatPasses).padStart(2,"0"));
+            assert.ok(m.syntaxCheckedScripts>=6);
+            assert.equal(m.outputSha256,createHash("sha256").update(readFileSync("dist/index.html")).digest("hex"));
+            console.log("Verified build manifest:",m.passes.length,"patches,",m.syntaxCheckedScripts,"scripts");
+          '
