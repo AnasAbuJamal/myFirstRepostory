@@ -1,0 +1,4 @@
+# Pass 21 — Academy presentation
+Build: node build.mjs Pass20.html Pass21.html.
+Separates displayed earned lifetime academic XP, available balance including test credits, and total sandbox credits issued. Adds read-only activity progress counts, native HTML progress elements, compact Academy navigation and classroom directory. No award or enrollment logic altered.
+Tests: Chromium 1280x800 compatibility renderer via in-memory HTML. Both versions initially and after navigating: 100000 available XP, 0 earned, two courses (c1/c2, two items each, zero completed), zero receipts, three registration records; all four classroom buttons, mathematics room, course catalog and education pathway directory accessible; zero page errors. Actual screenshots captured. Mobile layouts, exam submission and teacher approval, actual registration changes, and persistence not tested. Full playable HTML supplied separately. Next: existing course registration and pathway interface.
