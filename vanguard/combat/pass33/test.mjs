@@ -1,0 +1,6 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync(process.argv[2],'utf8'),i=s.indexOf('function attributeIfChanged33('),j=s.indexOf('function hud54(',i);assert.ok(i>=0&&j>i,'attribute guard missing');const c=vm.createContext({});vm.runInContext(s.slice(i,j),c);
+let writes=0;const values=new Map();const node={getAttribute:k=>values.get(k)??null,setAttribute(k,v){writes++;values.set(k,v)}};
+assert.equal(c.attributeIfChanged33(node,'aria-valuetext','55 game units'),true);for(let n=0;n<120;n++)assert.equal(c.attributeIfChanged33(node,'aria-valuetext','55 game units'),false);assert.equal(writes,1);assert.equal(c.attributeIfChanged33(node,'aria-valuetext','56 game units'),true);assert.equal(writes,2);node.setAttribute('aria-valuetext','external');assert.equal(c.attributeIfChanged33(node,'aria-valuetext','56 game units'),true);assert.equal(writes,4);
+for(const el of ['diag17','perfEl18','airWrap23','airMeter23','rangeEl26'])assert.ok(s.includes('if('+el+'.hidden!==('));assert.match(s,/if\(airMeter23\.value!==air23\.alt\)\{if\(air23\.valid\)airMeter23\.value=air23\.alt;/);
+console.log('PASS: unchanged attribute writes avoided, changed and externally altered values repaired, visibility and meter guards');
