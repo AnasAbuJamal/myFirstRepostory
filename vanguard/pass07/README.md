@@ -1,0 +1,5 @@
+# Pass 07 — Compatibility renderer
+Build: node build.mjs Pass06.html Pass07.html
+Conservative Three.js frustum/Box3 culling skips offscreen meshes before projecting polygons. Cache the normalized lighting direction. Original gameplay, architecture, UI and hardware renderer are unchanged.
+Reference: https://threejs.org/docs/pages/Frustum.html (Three.js MIT). No new assets or libraries.
+Tests: Chromium 1280x800 with WebGL disabled. At the capital camera 1,733/2,665 meshes were culled; 14,650 polygons submitted to clipping. Matching raw canvas frames had zero differing pixels of 1,024,000. Six stations, nine chunks, map and capital return preserved; no page errors. Twelve synchronous rendering samples per version following three warmup draws: before 66.2–89.9 ms, after 65.6–93.3 ms. Speedup not established; these are CPU submission measurements, not full FPS. Hardware GPU and other viewpoints need further tests. Full HTML distributed separately. Next: profile terrain and geometry and optimize remaining CPU bottlenecks before adding detail.
