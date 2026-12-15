@@ -1,0 +1,11 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync(process.argv[2],'utf8'),i=s.indexOf('function driveGround19('),j=s.indexOf('function vehicleAvailability54(',i);assert.ok(i>=0&&j>i,'ground motion controller missing');
+let blocked=false;const c=vm.createContext({move54(a,p,dx,dz){if(!blocked)p.x+=dx;p.z+=dz;}});vm.runInContext(s.slice(i,j),c);
+const p={yaw:0,pos:{x:0,z:0}},dt=1/30,step=(f,r,speed=48,t=dt)=>c.driveGround19({},p,f,r,speed,t);
+step(1,0);assert.ok(p.ground19.speed>0&&p.ground19.speed<48);const first=p.ground19.speed;
+for(let n=0;n<120;n++)step(1,1);assert.ok(Math.abs(p.ground19.speed-48)<1e-6);assert.ok(Math.hypot(p.ground19.x,p.ground19.z)<=48.000001);
+step(0,0);assert.ok(p.ground19.speed>0&&p.ground19.speed<48);for(let n=0;n<120;n++)step(0,0);assert.equal(p.ground19.speed,0);
+blocked=true;step(0,1);assert.equal(p.ground19.x,0);assert.equal(p.ground19.speed,0);blocked=false;
+step(1,0);let before=JSON.stringify(p);step(1,0,48,NaN);assert.equal(JSON.stringify(p),before);
+assert.match(s,/function clearMotion05\(p\)\{if\(p\)\{p\.motion05=\{x:0,z:0\};p\.ground19=\{x:0,z:0,speed:0\};\}\}/);
+assert.match(s,/id="g54groundSpeed19"/);console.log('PASS: acceleration, normalized direction, braking, blocked axis, invalid delta, reset hook, HUD');
