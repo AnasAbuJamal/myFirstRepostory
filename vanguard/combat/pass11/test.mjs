@@ -1,0 +1,12 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync(process.argv[2],'utf8');const i=s.indexOf('function healthStatus11('),j=s.indexOf('function hud54(',i);assert.ok(i>=0&&j>i,'health status controller missing');
+const c=vm.createContext({});vm.runInContext(s.slice(i,j),c);
+const state=(hp,max=100,respawn=0,finished=false)=>c.healthStatus11({player:{hp,max},respawn,finished});
+assert.equal(state(100).label,'Healthy');assert.equal(state(100).percent,100);
+assert.equal(state(150,300).percent,50);assert.equal(state(150,300).label,'Damaged');
+assert.equal(state(20).label,'Critical');assert.equal(state(20).percent,20);
+assert.equal(state(-1).percent,0);assert.equal(state(500).percent,100);
+assert.equal(state(NaN).percent,0);assert.equal(state(10,0).label,'Unavailable');
+assert.equal(state(0,100,2.2).label,'Redeploying · 3s');assert.equal(state(100,100,0,true).label,'Match complete');
+assert.match(s,/id="g54healthStatus11"/);assert.match(s,/role="progressbar" aria-label="Health"/);
+console.log('PASS: health normalization, class capacity, health states, recovery countdown, terminal precedence, accessible meter');
