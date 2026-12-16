@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const s=readFileSync(process.argv[2],'utf8');assert.match(s,/<style id="campaignHint44">@media\(min-width:801px\)/);assert.match(s,/#game25:not\(:has\(#aviation27:not\(\[hidden\]\)\)\) \.help25\{left:50%;bottom:84px;transform:translateX\(-50%\)/);assert.match(s,/\.help25\{display:none\}/);console.log('PASS: scoped campaign hint layout; existing narrow-screen hide preserved');
