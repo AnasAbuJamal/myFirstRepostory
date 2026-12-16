@@ -1,0 +1,20 @@
+import {readFileSync,writeFileSync} from 'node:fs';import assert from 'node:assert/strict';
+const [input,output]=process.argv.slice(2);assert.ok(input&&output&&input!==output);let s=readFileSync(input,'utf8');
+function once(a,b){assert.equal(s.split(a).length,2,'Expected unique anchor: '+a.slice(0,100));s=s.replace(a,b);}
+const runtime=readFileSync(new URL('./riverlands.js',import.meta.url),'utf8');
+once('function tree(p,x,z,y,scale=1){',runtime+'\nfunction tree(p,x,z,y,scale=1){if(riverlands45.gpu())return riverlands45.add(p,riverlands45.choose(x,z),x,z,y,scale*.54,false);');
+const asset='function plantAsset25(parent,type,x,z,y,scale=1){';
+if(s.includes(asset))once(asset,asset+'if(riverlands45.gpu())return riverlands45.add(parent,type,x,z,y,scale*(type==="shrub"?1:.54),true);');
+const mat='new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})';
+assert.ok(s.split(mat).length>=3,'Expected terrain materials');s=s.split(mat).join('riverlands45.terrainMaterial('+mat+')');
+once('let geo=new THREE.PlaneGeometry(1600,1600,80,80);','let geo=new THREE.PlaneGeometry(1600,1600,riverlands45.gpu()?160:80,riverlands45.gpu()?160:80);');
+const old=/for\(let j=0;j<120;j\+\+\)\{let x=\(rand\(\)-\.5\)\*1500,z=\(rand\(\)-\.5\)\*1500;[^\n]+?mesh\(s,cone,'#6b8056',[^\n]+?\);\}/g;
+const matches=[...s.matchAll(old)];assert.equal(matches.length,1,'Legacy arena vegetation anchor');s=s.replace(old,m=>'if(!riverlands45.gpu()){'+m+'}');
+once('a.zones=zoneDefs54.','if(riverlands45.gpu()){a.forest45=riverlands45.populate(s,a,height54);riverlands45.shade(s,sun);a.forestSun45=sun;terrain.receiveShadow=true;}a.zones=zoneDefs54.');
+once('function clearScene(){if(sc){','function clearScene(){if(sc){sc.userData.rvDispose45?.();');
+once('function frameGrand54(now,dt){','function frameGrand54(now,dt){riverlands45.clock.value=now*.001;');
+const render='rr.render(sc,cam);let markers=G54(';
+once(render,'if(a.forest45){a.forest45.update(cam,now);let sun=a.forestSun45,x=cam.position.x,z=cam.position.z;sun.position.set(x-65,cam.position.y+130,z+80);sun.target.position.set(x,cam.position.y-2,z);sun.target.updateMatrixWorld();}'+render);
+once('fpsMotion52(dt);rr.render(sc,cam);','fpsMotion52(dt);riverlands45.clock.value=now*.001;rr.render(sc,cam);');
+once('Object.assign(window,{grandTest54:{','Object.assign(window,{riverlandsQA45:()=>({renderer:riverlands45.gpu()?"WebGL":"software fallback",trees:grand54?.forest45?.count??0,plants:grand54?.forest45?.plants??0}),grandTest54:{');
+writeFileSync(output,s);console.log('Built Riverlands V13 world vegetation and ground material');
