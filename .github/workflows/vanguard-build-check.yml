@@ -68,6 +68,10 @@ jobs:
           echo 'PASS: deterministic release HTML and manifest'
         env:
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+      - name: Verify campaign hint layout against pre-fix styling
+        run: |
+          python -c 'from pathlib import Path; import re; s=Path("dist/index.html").read_text(); old,n=re.subn(r"<style id=\"campaignHint44\">[^<]*</style>","",s); assert n==1; Path("qa-layout-baseline.html").write_text(old)'
+          python qa/pass44/layout.py qa-layout-baseline.html dist/index.html qa-layout-screenshots
       - name: Retain browser screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -78,6 +82,7 @@ jobs:
             vanguard/qa-stability-screenshots/*.png
             vanguard/qa-keyboard-screenshots/*.png
             vanguard/qa-storage-screenshots/*.png
+            vanguard/qa-layout-screenshots/*.png
             vanguard/dist/build-info.json
           retention-days: 7
           if-no-files-found: warn
