@@ -267,7 +267,9 @@ export function commandDesk(b, api) {
                 ? "Snipers"
                 : r.lead.role === "special"
                   ? "Special forces"
-                  : r.lead.state
+                  : r.lead.role === "scout"
+                    ? "Scouts"
+                    : r.lead.state
               : r.support
                 ? staff.focus
                 : "Reserve";
@@ -318,7 +320,11 @@ export function commandDesk(b, api) {
         (r, t) => +selection.includes(t.id) - +selection.includes(r.id),
       );
       for (const r of sorted) {
-        if (!r.lead) continue;
+        if (
+          !r.lead ||
+          (zoom < 2.6 && r.div !== api.active() && !selection.includes(r.id))
+        )
+          continue;
         const [ax, az] = coord(r.point.x, r.point.z);
         if (ax < 0 || ax > w || az < 0 || az > h) continue;
         const sel = selection.includes(r.id),
@@ -330,6 +336,8 @@ export function commandDesk(b, api) {
           px = Math.round(bx + r.command.lane * Math.max(20, zoom * 18));
           py = Math.round(bz + 65 + (Math.abs(r.command.lane) % 2) * 27);
         }
+        if (zoom >= 2.6 && Math.abs(px - bx) < 64 && Math.abs(py - bz) < 74)
+          py = Math.round(bz + (py < bz ? -59 : 72));
         px = Math.max(19, Math.min(w - 19, px));
         py = Math.max(15, Math.min(h - 16, py));
         for (

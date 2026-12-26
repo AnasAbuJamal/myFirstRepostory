@@ -1,8 +1,25 @@
-# LumenVale | Ashen Pass • Drone Command
+# LumenVale | Ashen Pass • Battle Lines
 
 Command five divisions, keep distant formations supplied and decide when to leave headquarters to join a fight on foot. The map follows your journey into the surrounding countryside. One simulation runs in Command, Drone and Deploy. This standalone HTML, CSS and JavaScript module uses Three.js r180, an original Blender kit and offline audio.
 
+![Deployment in Ashen Pass](preview/setup.jpg)
+
+## Start a battle
+
+1. Pick a front. Drag any blue or red marker in its deployment lane, or use the distance slider. Choose rifle infantry, scouts, special forces or snipers for its lead company. The formation behind it moves with it. **Reset this front** leaves the other four fronts alone.
+2. Press **Start battle**. The clock stays at zero until you start. You command the blue army. Enemy starting markers disappear and reconnaissance takes over. The red side follows AI orders.
+3. Click a blue callsign, then **Move to** and click a destination. Right-clicking also works. **Hold** stops the selected formation. **Auto** restores its commander.
+4. Switch to **Drone** to follow the action or **Deploy** to join on foot. Tab returns to Command. **More orders** opens reserves, battalion cards, fire support, logistics and reports. The top **More** menu reveals Campaign and your service record.
+
 ![Command map](preview/command.jpg)
+
+## How movement works
+
+A company has an assigned destination and a shorter movement order. Opposing footprints slow or stop inward movement before the two formations cross. A stronger formation can force a weaker one back. A lateral move or withdrawal remains possible. Outside the central city, squads spread out behind the lead element.
+
+Ashen Pass has a 46 m street grid. Columns advance through successive intersections, pause for 3–6 simulated seconds and continue when the front allows. The command panel reports movement, checks and contact. At close zoom the next junction is marked in gold and recent friendly crossings in cyan for up to 90 seconds. These are movement records. They do not certify that every nearby alley is clear. The other fronts use open-terrain movement.
+
+Fresh deployments look for a clear approach near the friendly line with 100 m of enemy infantry clearance. Resuming an existing position or entering travel mode preserves the chosen location. Players can still close the distance on foot. The battle uses formation steering at a distance and individual steering near the player. Tight corners, a flanking move or player orders can still bring individual soldiers closer together.
 
 ## Run
 
@@ -14,7 +31,7 @@ npm test
 npm run build
 ~~~
 
-Open **Ashen-Pass.html** in a desktop WebGL 2 browser with hardware acceleration. The build embeds the models, code, voices and fonts. The first click in the game starts audio. Press M to mute or unmute. The settings panel has a volume slider and a radio voice switch. Try Balanced or Low quality on slower GPUs. A fresh game starts with 50,000 soldiers and an open-ended clock that shows elapsed time. Peace or surrender ends that battle. Settings also offers 5,000 and 20,000 soldiers and timed battles of 30, 35, 45 or 60 minutes on restart. The higher score wins when the countdown ends.
+Open **Ashen-Pass.html** in a desktop WebGL 2 browser with hardware acceleration. The build embeds the models, code, voices and fonts. Start battle enables audio. Press M to mute or unmute. The settings panel has a volume slider and a radio voice switch. Try Balanced or Low quality on slower GPUs. A fresh game starts with 50,000 soldiers and an open-ended clock that shows elapsed time. Peace or surrender ends that battle. Settings also offers 5,000 and 20,000 soldiers and timed battles of 30, 35, 45 or 60 minutes on restart. The higher score wins when the countdown ends.
 
 ## Direct a formation
 
@@ -30,13 +47,13 @@ Open **Ashen-Pass.html** in a desktop WebGL 2 browser with hardware acceleration
 | Reserve | 10,000 | 20,000 |
 | Rear support | 7,500 | 15,000 |
 
-The top counters include the entire living roster. The lower panel separates your fielded, reserve, support and mobilizing personnel. Off-map staff provide services without occupying ground, spotting enemies or taking damage. The opposing commander can commit reserves as conditions change. Loading an older save without duty assignments preserves its deployed formations. Start a new battle to use this split.
+The top counters include the entire living roster. The lower panel under More orders separates your fielded, reserve, support and mobilizing personnel. Off-map staff provide services without occupying ground, spotting enemies or taking damage. The opposing commander can commit reserves as conditions change. Loading an older save without duty assignments preserves its deployed formations. Start a new battle to use this split.
 
-![Two selected battalions with distinct orders](preview/orders.jpg)
+![Additional orders](preview/advanced.jpg)
 
 ## Read the battle
 
-Select a sector, then open **Report**. Compare companies moving, companies in contact, recent sightings and low ammunition. Select **Locate supply truck** to jump to the truck or **View latest contact** to find the most recent report. The panel pauses the simulation while open.
+Select a sector, then open **More orders** and **Report**. Compare companies moving, companies in contact, recent sightings and low ammunition. Select **Locate supply truck** to jump to the truck or **View latest contact** to find the most recent report. The panel pauses the simulation while open.
 
 ![A supply dispatch and a new outpost](preview/report.jpg)
 
@@ -48,7 +65,7 @@ Three of five posts are needed for control to swing to one side. An infantry com
 
 In Command, drag the map in any direction and **Shift-click** a point to travel there immediately. On foot, press **U** to travel over walls and water. Use **G** for auto-run and hold **Shift** to boost from 14 to 48 m/s. Press S to stop auto-run. Press U again on clear ground or water to resume combat. Travel mode temporarily removes your soldier from combat and post capture. The rest of the war continues. Regular infantry swim automatically, even if a bridge has been destroyed.
 
-Press **Tab** for Command, then **Return to position** in the live feed to continue with your health, equipment and heading. **Deploy** starts a fresh soldier at a post. Press **H** in Command or Drone to find Ashen Pass again.
+Press **Tab** for Command, then **Return to position** in the live feed to continue with your health, equipment and heading. **Deploy** starts a fresh soldier on the friendly approach. Press **H** in Command or Drone to find Ashen Pass again.
 
 To take a formation with you, choose a division or battalion, click **Move to**, then click its destination. The line shows the route from the lead company. The compass points to the selected battalion's destination in Deploy. Each **Advance** extends the route another 500 m. An initial Advance heads north from the selected post. **Hold** stops a march at the current location. **Auto** releases the custom route. A whole-division march includes assigned tanks and APCs subject to fuel and collision rules. Troops remain in the simulation while you travel and take time to reach their destinations.
 
@@ -63,7 +80,7 @@ A march to land at least 720 m from the selected sector centre sets a forward po
 1. Select a sector A–E. Zoom in to see five posts, friendly and hostile field hospitals and individual troop positions. Cyan marks friendly forces, red rings show the last known enemy positions and amber marks contested positions. The overview samples soldiers and shows selected unit symbols.
 2. Choose the division or a battalion in Sector Command. Issue Advance, Hold or Withdraw. A new division order clears subordinate overrides. Auto restores inherited orders for that battalion. Select Cobalt at Ashen Pass to fight at the eastern post instead of the central boulevard.
 3. Click Deploy for infantry. Cyan diamonds identify nearby allies. Green plus signs identify medics. The gold arrow points toward the post. Standing within 55 metres contributes capture pressure. There are five seconds of entry protection. Aircraft, armor and ships remain under AI control.
-4. Click the rank in the header to inspect the service record. Experience comes from securing sectors, defending posts on foot, hits and victory. The command desk stays available at every rank.
+4. Open More and click the rank in the header to inspect the service record. Experience comes from securing sectors, defending posts on foot, hits and victory. The command desk stays available at every rank.
 
 | Action | Controls |
 | --- | --- |
@@ -139,13 +156,13 @@ if (battle.win !== null) {
 }
 ~~~
 
-X is east, negative Z is north and Y is up. Units are metres and seconds. Use one simulation owner and drain events after stepping. src/main.js connects the UI, renderer and controls. src/battle.js and src/command.js run combat and the command chain. src/command-ui.js handles selection and the order panel. src/forces.js manages reserves, escorts and rear support. src/recon.js runs the drone camera and observations. src/operations.js handles reports, relief, forward posts and priorities. src/logistics.js handles deliveries and local stores. src/infantry.js steers nearby soldiers. src/city.js supplies cover and shot intersections. src/terrain.js, src/frontier.js, src/map.js and src/land.js provide surface queries, terrain streaming, the tactical map and lighting. src/army.js loads the Blender meshes. src/pilot.js controls the player. src/effects.js, src/smoke.js, src/audio.js and src/voices.js supply effects and audio. src/campaign.js manages snapshots.
+X is east, negative Z is north and Y is up. Units are metres and seconds. Use one simulation owner and drain events after stepping. src/main.js connects the UI, renderer and controls. src/battle.js and src/command.js run combat and the command chain. src/front.js resolves street movement, separation and infantry entry. src/staging.js handles deployment. src/command-ui.js handles selection and the order panel. src/forces.js manages reserves, escorts and rear support. src/recon.js runs the drone camera and observations. src/operations.js handles reports, relief, forward posts and priorities. src/logistics.js handles deliveries and local stores. src/infantry.js steers nearby soldiers. src/city.js supplies cover and shot intersections. src/terrain.js, src/frontier.js, src/map.js and src/land.js provide surface queries, terrain streaming, the tactical map and lighting. src/army.js loads the Blender meshes. src/pilot.js controls the player. src/effects.js, src/smoke.js, src/audio.js and src/voices.js supply effects and audio. src/campaign.js manages snapshots.
 
 The editable source, including the six-wheel Wayfarer supply truck, is art/Vehicles.blend and the runtime model is art/kit.glb. With Blender 4.3 available, npm run art regenerates both from art/build.py and overwrites manual changes. The original spoken cues were rendered with meSpeak 2.0.2. Only the audio output is embedded. Three.js and font licenses are bundled with the build.
 
 ## Views
 
-[Previous command map](https://github.com/AnasAbuJamal/myFirstRepostory/blob/b1dbd619c9f6c88b3dc3b14e1d94b1333dd2bb89/war-system/preview/command.jpg)
+[Previous command map](https://github.com/AnasAbuJamal/myFirstRepostory/blob/dca9518be935fdd173d9f989cf50eecf1ab0e618/war-system/preview/command.jpg)
 
 | Drone surveillance | Rear support |
 | --- | --- |
@@ -167,17 +184,21 @@ Design references reviewed include [Recoil QuadField](https://github.com/beyond-
 
 Run `npm test` for the regression suite. Run `node test/longrun.mjs 77` for a 37-minute, 50,000-person open-ended battle at a 50 ms simulation step. The log separates priority changes, captures including recaptures, changes between opposing owners, deliveries by faction and final roster checks. Save and restore are checked at the end. This test has no renderer or player input and does not predict frame rate.
 
-A 37-minute run with seed 77 recorded 17 changes between opposing owners and 24 supply deliveries across all five sectors. The final snapshot restored successfully.
+A 37-minute simulation with seed 77 recorded 12 changes of ownership between opposing factions and 23 deliveries across five fronts. The final snapshot restored successfully.
 
-### Formation density
+### Opposing infantry spacing
 
-Run **node test/density.mjs** with the path to an earlier battle.js as the optional argument to compare builds. The table compares commit b1dbd61 and Drone Command with 50,000 personnel, seed 77 and no player orders. Peak counts are soldiers in the busiest 100 × 100 metre square, sampled at the listed times.
+Run **node test/spacing.mjs** for the default 50,000 roster and seed 77. Supply an optional path to an earlier src/battle.js for comparison. The test counts pairs of living opposing soldiers less than 25 metres apart in the horizontal plane. It excludes reserves, rear staff and evacuated patients. It samples at specified times without a player or custom orders.
 
-| Minute | Previous peak | Drone Command peak |
+| Time | Drone Command (dca9518) | Battle Lines |
 | --- | ---: | ---: |
-| 0 | 59 | 36 |
-| 5 | 102 | 67 |
-| 20 | 90 | 55 |
-| 35 | 109 | 53 |
+| Start | 180 | 0 |
+| 30 seconds | 2,228 | 0 |
+| 1 minute | 4,086 | 0 |
+| 2 minutes | 5,530 | 0 |
+| 5 minutes | 3,485 | 0 |
+| 10 minutes | 2,925 | 0 |
+| 20 minutes | 912 | 0 |
+| 35 minutes | 894 | 0 |
 
-Both the wider formation spacing and the change in the number of fielded troops affect the results. Concentrating formations by hand can increase density.
+These counts describe sampled instants for one seed. They are neither a minimum distance guarantee nor a measurement of player encounters. The two-minute sample has 15,166 deployed personnel in Battle Lines and 15,281 in Drone Command. The count of pairs can include the same soldier more than once.

@@ -1,3 +1,4 @@
+import { planFronts, formationPoint } from "./front.js";
 import {
   initialize,
   operations,
@@ -137,13 +138,13 @@ export class Battle {
           lane = this.divisions[division].battalions[bn].lane;
         let flank = lane * 370 + (r() - 0.5) * (company ? 235 : 68),
           depth =
-            79 +
+            211 +
             company * 535 +
             Math.abs(lane) * 32 +
             r() * (company ? 190 : 40);
         if (j === 0) {
-          flank = side ? 19 : -22;
-          depth = side ? 55 : 102;
+          flank = side ? 2 : -2;
+          depth = 184;
         }
         const u = {
           i,
@@ -389,6 +390,21 @@ export class Battle {
       u.state = "Regroup";
     } else u.regroup = null;
 
+    if (
+      !command.destination &&
+      !pull &&
+      !u.halt &&
+      u.sector === 2 &&
+      u.bn === 0 &&
+      !line &&
+      u.state !== "Investigate" &&
+      !(u.call?.until > t)
+    ) {
+      u.goal.x = 0;
+      u.goal.z =
+        -115 + dir * (order === "Hold" ? 46 : order === "Advance" ? -92 : 0);
+    }
+    u.steer = null;
     u.update = t + 6 + this.rng() * 4;
   }
   // Teams move on separate paths around their company. Ten soldiers share a path,
@@ -470,6 +486,9 @@ export class Battle {
       z = u.z + this.dz[i] - (team.deltaZ || 0) * blend;
     x += Math.sin(i * 7 + this.time * 0.71) * 1.9;
     z += Math.cos(i * 4.7 + this.time * 0.55) * 2.2;
+    formationPoint(this, u, i, x, z, out);
+    x = out.x;
+    z = out.z;
     const nearby = this.blocks.get(
       Math.floor(x / 48) + 128 * Math.floor(z / 48),
     );
@@ -582,10 +601,7 @@ export class Battle {
     for (const u of this.units)
       if (u.division === id && (bn === -1 || u.bn === bn)) {
         const c = div.battalions[u.bn];
-        u.halt =
-          action === "Hold" && (u.halt || c.destination)
-            ? { x: u.x, z: u.z }
-            : null;
+        u.halt = action === "Hold" ? { x: u.x, z: u.z } : null;
       }
     div.battalions.forEach((c, i) => {
       if (bn === -1 || bn === i) c.destination = null;
@@ -973,7 +989,7 @@ export class Battle {
       if (peace || t < u.ready || u.ammo < 1) continue;
       const sniper = u.role === "sniper";
       u.ready = t + (sniper ? 5 : 2.8) + r() * 3.5;
-      const enemy = this.nearest(u, sniper ? 395 : 204);
+      const enemy = this.nearest(u, sniper ? 525 : 340);
       if (!enemy) continue;
       let fired = false;
       const strength =
@@ -996,7 +1012,7 @@ export class Battle {
           c = this.position(enemy, i, {});
         a.y = soldierFloor(this, a.x, a.z) + 1.5;
         c.y = soldierFloor(this, c.x, c.z) + 1.2;
-        if (!sight(this, a, c)) continue;
+        if (dist(a, c) > (sniper ? 485 : 322) || !sight(this, a, c)) continue;
         if (!fired) {
           registerContact(this, u, enemy, c);
           fired = true;
@@ -1017,6 +1033,7 @@ export class Battle {
         this.route(u);
       }
     }
+    if (second) planFronts(this);
     for (let v of this.vehicles) {
       if (
         v.hp <= 0 ||
@@ -1214,6 +1231,7 @@ export class Battle {
           delete u.detour;
         const goal =
           u.detour ||
+          u.steer ||
           (u.kind && !u.alt && u.kind !== "ship"
             ? navigate(this, u, u.goal)
             : u.goal);
@@ -1221,7 +1239,8 @@ export class Battle {
         let d = dist(u, goal);
         if (d < 2) continue;
         let speed = u.speed;
-        if (!u.kind && d > 125 && !(u.contact > this.time)) speed *= 1.92;
+        if (!u.kind && !u.engaged && d > 125 && !(u.contact > this.time))
+          speed *= 1.92;
         if (!u.kind) speed *= 1 - u.fatigue * 0.003;
         if (u.kind) {
           if (u.fuel <= 0) continue;

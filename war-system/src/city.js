@@ -182,8 +182,8 @@ export function trace(b, a, d, range = 320) {
     if (
       u.duty !== "field" ||
       !u.n ||
-      Math.abs(u.x - a.x) > m + 162 ||
-      Math.abs(u.z - a.z) > m + 162
+      Math.abs(u.x - a.x) > m + 195 ||
+      Math.abs(u.z - a.z) > m + 195
     )
       continue;
     for (let i = u.i; i < u.i + 100; i++) {

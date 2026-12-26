@@ -315,11 +315,13 @@ function background(c, x, z, w, h, sx, sy = sx) {
     256,
     2 ** Math.ceil(Math.log2(Math.max(w / sx, h / sy) / 8)),
   );
+  const detail = sx > 0.125 && sy > 0.125;
   const left = x - w / (2 * sx),
     top = z - h / (2 * sy);
   for (let i = Math.floor(left / tile); i * tile < x + w / (2 * sx); i++) {
     for (let j = Math.floor(top / tile); j * tile < z + h / (2 * sy); j++) {
       if (
+        !detail &&
         i * tile >= -origin &&
         (i + 1) * tile <= origin &&
         j * tile >= -origin &&
@@ -335,6 +337,56 @@ function background(c, x, z, w, h, sx, sy = sx) {
       );
     }
   }
+  if (detail) {
+    c.save();
+    c.translate(w / 2 - x * sx, h / 2 - z * sy);
+    c.scale(sx, sy);
+    c.lineJoin = "round";
+    const street = (pts) => {
+      path(c, pts, "#09162093", 12);
+      path(c, pts, "#a4bbbe91", 4);
+    };
+    for (let ix = -2; ix <= 2; ix++) {
+      const pts = [];
+      for (let zz = top - 20; zz <= top + h / sy + 20; zz += 14) {
+        if (Math.abs(zz) > 6000) continue;
+        const xx =
+          ix === 0
+            ? road(zz)
+            : [-3910, -1910, 0, 1930, 3880][ix + 2] +
+              Math.sin(zz * 0.008 + ix) * 28;
+        pts.push([xx, zz]);
+      }
+      if (pts.length) street(pts);
+    }
+    if (
+      left < 240 &&
+      left + w / sx > -240 &&
+      top < 120 &&
+      top + h / sy > -350
+    ) {
+      c.fillStyle = "#14232ede";
+      c.fillRect(-233, -348, 466, 466);
+      for (let j = -5; j <= 5; j++) {
+        const n = j * 46;
+        for (const pair of [
+          [
+            [n, -345],
+            [n, 115],
+          ],
+          [
+            [-230, n - 115],
+            [230, n - 115],
+          ],
+        ]) {
+          path(c, pair, "#394d58", 9);
+          path(c, pair, "#82939e80", 1.7);
+        }
+      }
+    }
+    c.restore();
+    return;
+  }
   if (
     Math.abs(x) < origin + w / (2 * sx) &&
     Math.abs(z) < origin + h / (2 * sy)
@@ -347,7 +399,7 @@ function background(c, x, z, w, h, sx, sy = sx) {
       world * sy,
     );
 }
-export function tacticalMap(b, el, mini, onPoint, desk) {
+export function tacticalMap(b, el, mini, onPoint, desk, setup) {
   atlas(b);
   let x = 15,
     z = -75,
@@ -389,7 +441,7 @@ export function tacticalMap(b, el, mini, onPoint, desk) {
     change(Math.exp(-e.deltaY * 0.0013));
   };
   el.onpointerdown = (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || setup?.grab(e)) return;
     el.setPointerCapture(e.pointerId);
     drag = {
       mx: e.clientX,
@@ -402,7 +454,7 @@ export function tacticalMap(b, el, mini, onPoint, desk) {
     };
   };
   el.onpointermove = (e) => {
-    if (!drag) return;
+    if (setup?.slide(e) || !drag) return;
     if (drag.box) {
       desk.boxPick(drag.ox, drag.oy, e.offsetX, e.offsetY, false);
       return;
@@ -411,6 +463,7 @@ export function tacticalMap(b, el, mini, onPoint, desk) {
     z = drag.z + (drag.my - e.clientY) / s;
   };
   el.onpointercancel = () => {
+    setup?.release();
     drag = null;
     desk.boxPick(0, 0, 0, 0, true);
   };
@@ -426,6 +479,7 @@ export function tacticalMap(b, el, mini, onPoint, desk) {
     );
   };
   el.onpointerup = (e) => {
+    setup?.release();
     const a = drag;
     drag = null;
     if (!a) return;
@@ -475,6 +529,7 @@ export function tacticalMap(b, el, mini, onPoint, desk) {
     const c = sizeFor(el);
     w = el.clientWidth;
     h = el.clientHeight;
+    if (b.planning) return setup.draw(c, w, h, background);
     s = Math.min(w / 11300, h / 8700) * zoom;
     c.fillStyle = "#0e202a";
     c.fillRect(0, 0, w, h);
@@ -811,6 +866,28 @@ export function tacticalMap(b, el, mini, onPoint, desk) {
         c.fillText("2×", a, f - 27);
       }
     }
+    if (zoom >= 4) {
+      for (const q of Object.values(b.crossings || {})) {
+        if (q.side || b.time - q.time > 90) continue;
+        const [px, pz] = coord(q.x, q.z);
+        circle(c, px, pz, 4, ink);
+        circle(c, px, pz, 2.5, cyan);
+      }
+      const lead = b.units.find(
+        (u) =>
+          u.n &&
+          u.duty === "field" &&
+          desk.selected().includes(u.division * 5 + u.bn) &&
+          u.leg &&
+          !u.line,
+      );
+      if (lead) {
+        const [px, pz] = coord(lead.leg.x, lead.leg.z);
+        path(c, [coord(lead.x, lead.z), [px, pz]], gold, 2);
+        c.strokeStyle = gold;
+        c.strokeRect(px - 5, pz - 5, 10, 10);
+      }
+    }
     const seen = new Set();
     for (let i = 0; i < 5; i++) {
       for (const [bn, cmd] of b.divisions[i].battalions.entries()) {
@@ -877,7 +954,7 @@ export function tacticalMap(b, el, mini, onPoint, desk) {
     focus(p) {
       x = p.x;
       z = p.z;
-      zoom = 5.2;
+      zoom = 4.7;
     },
   };
 }

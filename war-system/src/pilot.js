@@ -1,3 +1,4 @@
+import { deploymentPoint } from "./front.js";
 import { xp, signal, fieldOrder, range, scopes } from "./command.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
@@ -79,8 +80,7 @@ export function pilot(b, cam, scene, notice) {
   }
   function enter(p, previous = null, exact = false) {
     leave();
-    let x = p.x + (exact ? 0 : 1.2),
-      z = p.z + (exact ? 0 : 49);
+    let { x, z } = exact ? p : deploymentPoint(b, p);
     if (!exact || (previous && !previous.travel))
       for (let k = 0; k < 45 && blocked(x, z); k++) z += 1;
     unit = b.player = {

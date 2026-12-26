@@ -171,6 +171,9 @@ test("XP unlocks field commands and campaign settlement preserves ownership and 
 test("shock, temporary hearing loss, power outages and repairs affect the active sector", () => {
   const b = new Battle(5000),
     d = soldier(b);
+  // Deployment now begins behind the line, outside the 155 m power district.
+  // Move to the original test location so this blast exercises both effects.
+  Object.assign(d.unit, { x: 1.2, z: b.points[2].z + 49 });
   b.time = 10;
   b.blast({ x: d.unit.x + 23, z: d.unit.z, r: 20, power: 180 });
   assert.ok(

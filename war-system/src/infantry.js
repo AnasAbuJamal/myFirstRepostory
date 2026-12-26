@@ -13,7 +13,7 @@ export function localAI(b) {
     grid = new Map(),
     raw = {},
     candidates = [];
-  const cell = (x, z) => Math.floor(x / 3) + 4096 * Math.floor(z / 3);
+  const cell = (x, z) => Math.floor(x / 9) + 4096 * Math.floor(z / 9);
   function add(s) {
     let k = cell(s.x, s.z);
     if (!grid.has(k)) grid.set(k, []);
@@ -133,12 +133,25 @@ export function localAI(b) {
             const x = s.x - o.x,
               z = s.z - o.z,
               q = x * x + z * z;
-            if (q >= 8) continue;
-            const force = (8 - q) / Math.max(0.12, q);
+            const nearAid = s.assist > t || s.aid === o.i;
+            const radius = nearAid ? 5 : o === p ? 36 : 28;
+            if (q >= radius) continue;
+            const force = (radius - q) / Math.max(0.12, q);
             dx += force * x;
             dz += force * z;
           }
       }
+    // Under fire, keep distance from the player unless the player closes in.
+    if (s.u.side && !p.travel) {
+      const x = s.x - p.x,
+        z = s.z - p.z,
+        d = Math.hypot(x, z);
+      if (d > 0 && d < 57 && dx * x + dz * z < 0) {
+        const k = (dx * x + dz * z) / (d * d);
+        dx -= k * x;
+        dz -= k * z;
+      }
+    }
     const scale = Math.min(
       1,
       (0.58 + (i % 7) * 0.048) / Math.max(0.01, Math.hypot(dx, dz)),

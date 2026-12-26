@@ -1818,3 +1818,522 @@ body:not(.deployed) #telemetry {
     bottom: 155px;
   }
 }
+/* Battle Lines — keep the map and the current order in view. */
+#planner,
+#planTitle,
+#planningLabel,
+#airSupport,
+body:not(.showmenu) #tabs :is(#campaign, #service),
+body:not(.command, .weapons) #support,
+.command:not(.expanded)
+  :is(
+    #radio,
+    #deck,
+    #supply,
+    #numbers,
+    #reinforce,
+    #callup,
+    #brief,
+    .extra,
+    #multi,
+    #orders button:not(:nth-child(2))
+  ),
+.planning
+  :is(
+    #tabs,
+    #more,
+    #pause,
+    #deck,
+    #sector,
+    #radio,
+    #feed,
+    #zoom,
+    #mapstamp,
+    #legend,
+    #notice,
+    .compass,
+    .army small,
+    .army i
+  ) {
+  display: none !important;
+}
+body.planning #planner {
+  display: flex !important;
+  flex-direction: column;
+  min-height: 100%;
+  padding: clamp(18px, 2vw, 36px);
+  background: linear-gradient(160deg, #162430, #0f1a24 65%);
+}
+body.planning #planTitle {
+  display: block !important;
+  color: #bfcdd4;
+  font: 15px Cond;
+  letter-spacing: 3px;
+}
+body.planning #planningLabel {
+  display: flex !important;
+  position: absolute;
+  bottom: 14px;
+  left: 18px;
+  background: #0c1822d9;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 13px;
+  border-left: 2px solid #f8c473;
+  pointer-events: none;
+}
+#planningLabel b {
+  font: 19px Cond;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+#planningLabel span {
+  font-size: 12px;
+  color: #ffd28a;
+}
+.planning .forces {
+  height: 68px;
+}
+.planning .timer {
+  font-size: 0;
+  width: auto;
+}
+.planning .timer > * {
+  display: none;
+}
+.planning .timer:after {
+  content: "VS";
+  color: #7f94a2;
+  font: 20px Cond;
+}
+.planning .army {
+  width: auto;
+  gap: 20px;
+}
+.planning .army b {
+  font-size: 29px;
+}
+.planning main {
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 420px);
+  grid-template-rows: 100%;
+}
+.planning aside {
+  display: block;
+  overflow: auto;
+}
+#planner h2 {
+  font: clamp(32px, 2.85vw, 46px) Cond;
+  letter-spacing: 0.1px;
+  margin: 10px 0 0;
+  color: white;
+}
+#planner p {
+  line-height: 1.5;
+  font-size: 15px;
+  color: #b5c6d0;
+  margin: 9px 0 21px;
+}
+.kicker,
+#planner label {
+  font: 12px Barlow;
+  text-transform: uppercase;
+  letter-spacing: 1.65px;
+  color: #b8c8d2;
+}
+.kicker {
+  color: var(--cyan);
+}
+#planner label {
+  display: block;
+  margin: 9px 0 8px;
+}
+#planner select {
+  width: 100%;
+  min-height: 43px;
+  padding: 0 10px;
+  font-size: 16px;
+  background: #1a2b38;
+  border-color: #3b5362;
+}
+#areaCount {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 7px;
+}
+#editForce {
+  border-block: 1px solid #354552;
+  padding: 21px 0 16px;
+  margin: 24px 0 8px;
+}
+#leadName {
+  font-size: 15px;
+  margin-bottom: 15px;
+}
+#metres {
+  float: right;
+  color: #fff;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#editForce label:last-of-type {
+  margin-top: 20px;
+}
+#depth {
+  width: 100%;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+#resetLine {
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  font-size: 14px;
+  align-self: flex-start;
+  padding: 6px 0;
+}
+#resetLine:hover {
+  color: white;
+}
+#launch {
+  margin-top: auto;
+}
+#launch p {
+  font-size: 14px;
+  margin: 14px 0;
+}
+#startBattle,
+#march:not(.active) {
+  background: #66dce6;
+  border: none;
+  color: #09212a;
+}
+#startBattle {
+  height: 54px;
+  width: 100%;
+  font: 21px Cond;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+#startBattle:hover,
+#march:hover {
+  background: #a2f6fa;
+}
+#more {
+  width: auto;
+  font-size: 14px;
+  padding: 0 12px;
+}
+#sweep {
+  color: #a2cfad;
+  margin: 13px 0;
+  font-size: 14px;
+}
+.command:not(.planning) #sector {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+}
+.command:not(.expanded) #sector {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.command:not(.expanded) #sector > * {
+  grid-column: 1/-1;
+}
+.command:not(.expanded) #sector #orders,
+.command:not(.expanded) #sector #routes {
+  display: contents;
+}
+.command:not(.expanded) #orders button:nth-child(2) {
+  grid-column: 2;
+  grid-row: 10;
+  height: 42px;
+  width: 100%;
+}
+.command:not(.expanded) #march {
+  grid-column: 1;
+  grid-row: 10;
+  height: 42px;
+}
+.command:not(.expanded) #routes :is(#auto, #details) {
+  height: 38px;
+}
+.command #routes button {
+  min-width: 0;
+  flex: 1;
+}
+.command #pick {
+  margin-top: 8px;
+}
+.command #routes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.command.expanded #routes button {
+  flex: 1 1 46%;
+  height: 36px;
+}
+.command:not(.expanded) #feed {
+  height: clamp(160px, 31vh, 340px);
+}
+.command:not(.expanded) .forces {
+  height: 66px;
+}
+.command:not(.expanded) #notice {
+  bottom: 66px;
+}
+.command:not(.expanded) #rank {
+  font-size: 14px;
+}
+.command:not(.expanded) #chain {
+  height: 40px;
+}
+.command:not(.expanded) #selection {
+  font-size: 17px;
+}
+body:not(.command, .deployed) #airSupport {
+  display: block !important;
+  position: fixed;
+  z-index: 4;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #536877;
+  background: #10202ce8;
+  padding: 11px 25px;
+}
+body.weapons #airSupport {
+  bottom: 124px !important;
+}
+body:not(.command) #camera #mode {
+  display: none;
+}
+@media (max-height: 790px) {
+  #editForce {
+    margin: 14px 0 5px;
+    padding: 13px 0;
+  }
+  #planner p {
+    margin: 6px 0 11px;
+    font-size: 14px;
+  }
+  body.planning #planner {
+    padding: 16px 24px;
+  }
+  #leadName {
+    margin-bottom: 6px;
+  }
+  #startBattle {
+    height: 46px;
+  }
+  .command:not(.planning) #sector {
+    padding: 14px;
+    gap: 5px;
+  }
+  .command:not(.expanded) #feed {
+    height: 25vh;
+  }
+}
+@media (max-width: 830px) {
+  .planning main {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+  body.planning #planner {
+    padding: 14px;
+  }
+  .planning .army {
+    gap: 6px;
+  }
+  .planning .army b {
+    font-size: 20px;
+  }
+  #planningLabel {
+    font-size: 11px;
+  }
+  .command:not(.planning) aside {
+    display: block;
+    overflow: auto;
+  }
+  .command:not(.planning) #feed {
+    float: left;
+    width: 35%;
+    height: 175px;
+  }
+  .command:not(.planning) #sector {
+    width: 65%;
+    padding: 10px;
+  }
+  #tabs button {
+    padding: 0 6px;
+  }
+  .planning .timer {
+    min-width: 20px;
+  }
+  .command:not(.expanded) #notice {
+    bottom: 190px;
+  }
+}
+@media (max-width: 610px) and (min-height: 561px) {
+  .planning main {
+    grid-template-columns: 1fr;
+    grid-template-rows: 44% 56%;
+  }
+  .planning #planTitle,
+  .planning #planningLabel {
+    display: none !important;
+  }
+  body.planning #planner {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto auto auto 1fr;
+    gap: 6px 12px;
+    min-height: auto;
+  }
+  #planner > .kicker,
+  #launch p {
+    display: none;
+  }
+  #planner h2,
+  #planner > p,
+  #launch {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  #planner h2 {
+    font-size: 24px;
+  }
+  #editForce {
+    grid-column: 2;
+    grid-row: 3/7;
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+  #theatre,
+  #areaCount,
+  #resetLine {
+    grid-column: 1;
+  }
+  #planner select {
+    font-size: 13px;
+    min-height: 32px;
+  }
+  #planner label {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  #planner input {
+    max-width: 95%;
+  }
+  #planner #launch {
+    position: sticky;
+    bottom: 0;
+  }
+  .planning .forces {
+    height: 40px;
+  }
+  .planning .army b {
+    font-size: 16px;
+  }
+}
+#planningLabel {
+  z-index: 1;
+}
+body.planning #planningLabel {
+  z-index: 1;
+}
+.command.expanded #feed {
+  height: clamp(105px, 19vh, 198px);
+}
+.command.expanded #sector {
+  gap: 2px;
+  padding: 12px 16px;
+}
+.command.expanded #sweep {
+  margin: 6px 0;
+}
+.command.expanded #pick {
+  margin: 5px 0;
+}
+.command.expanded #routes button {
+  flex: 1 1 45%;
+  height: 31px;
+}
+.command.expanded #radio {
+  flex: none;
+}
+.command:not(.expanded) #orders button:nth-child(2),
+.command:not(.expanded) #march {
+  grid-row: 9;
+}
+.command:not(.expanded) #routes :is(#auto, #details) {
+  grid-row: 10;
+}
+@media (max-height: 760px) {
+  .command.expanded #feed {
+    height: 118px;
+  }
+  .command.expanded #sector :is(.section-label, #numbers, .extra) {
+    display: none;
+  }
+  .command.expanded #sector {
+    gap: 3px;
+  }
+}
+@media (max-width: 830px) {
+  .command:not(.planning) #sector {
+    max-height: none;
+  }
+  .command:not(.planning) main {
+    grid-template-rows: minmax(0, 1fr) 230px;
+  }
+  .command:not(.expanded) #sector :is(.section-label, #power, #rank, #chain) {
+    display: none;
+  }
+  .command:not(.expanded) #sector #orders button:nth-child(2),
+  .command:not(.expanded) #march {
+    grid-row: 5;
+  }
+  .command:not(.expanded) #routes :is(#auto, #details) {
+    grid-row: 6;
+  }
+  .command:not(.expanded) #sweep {
+    margin: 4px 0;
+  }
+}
+.command.expanded:not(.planning) #sector {
+  padding: 9px 15px;
+  gap: 2px;
+}
+.command.expanded #sector .section-label,
+.command.expanded #numbers,
+.command.expanded #sector .extra {
+  display: none;
+}
+.command.expanded #pick,
+.command.expanded #sweep,
+.command.expanded #orders {
+  margin: 4px 0;
+}
+.command.expanded #routes button {
+  height: 30px;
+}
+.command.expanded #routes {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  padding: 3px 0;
+  z-index: 2;
+}
+@media (max-height: 760px) {
+  .command.expanded #feed {
+    height: 108px;
+  }
+  .command.expanded #power,
+  .command.expanded #supply {
+    display: none;
+  }
+}

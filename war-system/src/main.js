@@ -1,3 +1,4 @@
+import { planner } from "./staging.js";
 import { commandDesk } from "./command-ui.js";
 import { taskDrone, pose as dronePose } from "./recon.js";
 import { phase } from "./operations.js";
@@ -37,6 +38,8 @@ const b =
       ? +params.get("duration")
       : 35,
   );
+b.planning = !resume || b.time === 0;
+document.body.classList.toggle("planning", b.planning);
 b.endless ??= !params.has("duration") || params.get("duration") === "open";
 let plotting = false,
   desk,
@@ -93,7 +96,12 @@ function select(i) {
   plotting = false;
   selected = i === selected || !b.available(i) ? -1 : i;
   document.body.classList.toggle("aim", selected >= 0);
-  if (selected >= 0 && command) desk.show(2);
+  if (selected >= 0 && command) {
+    document.body.classList.add("expanded");
+    resize();
+    $("details").textContent = "Fewer orders";
+    desk.show(2);
+  }
   noticeTime = 0;
 }
 function target(x, z) {
@@ -120,6 +128,7 @@ function target(x, z) {
 }
 function point(a, f, mini = false, jump = false, right = false) {
   if (!Number.isFinite(a + f)) return;
+  if (b.planning) return;
   if (right && selected >= 0) {
     select(-1);
     return;
@@ -150,6 +159,7 @@ function focus() {
 }
 function resize() {
   const q = $("quality").selectedIndex;
+  if (b.planning) return;
   renderer.setPixelRatio(
     command
       ? Math.min(1.35, devicePixelRatio)
@@ -193,6 +203,9 @@ function switchView(isCommand) {
     } else focus();
     driver.leave();
   }
+  document.body.classList.remove("expanded", "weapons", "showmenu");
+  $("details").textContent = "More orders";
+  $("airSupport").textContent = "Fire support";
   command = isCommand;
   if (command && selected >= 0) desk.show(2);
   drag = null;
@@ -308,6 +321,19 @@ function hud(now) {
   );
   const count = roster.reduce((s, u) => s + u.n, 0);
   desk.update();
+  const lead = roster.find((u) => u.line === 0) || roster[0];
+  $("sweep").textContent = !lead
+    ? "No troops deployed"
+    : (lead.halt
+        ? "Holding position"
+        : lead.engaged
+          ? "Holding the line"
+          : lead.checking
+            ? "Checking intersection"
+            : lead.leg
+              ? "Moving to next street"
+              : lead.state) +
+      (lead.junctions ? "  ·  " + lead.junctions + " junctions reached" : "");
   const morale = Math.round(
     roster.reduce((s, u) => s + u.morale * u.n, 0) / (count || 1),
   );
@@ -871,6 +897,19 @@ function brief() {
   action(p.name + " · Field report", text, items);
 }
 function controls() {
+  $("details").onclick = () => {
+    const open = document.body.classList.toggle("expanded");
+    document.querySelector("aside").scrollTop = 0;
+    $("details").textContent = open ? "Fewer orders" : "More orders";
+    if (!open) desk.show(0);
+    resize();
+  };
+  $("more").onclick = () => document.body.classList.toggle("showmenu");
+  $("airSupport").onclick = () => {
+    const open = document.body.classList.toggle("weapons");
+    $("airSupport").textContent = open ? "Close support" : "Fire support";
+    if (!open) select(-1);
+  };
   $("scale").value = b.total;
   $("duration").value = b.endless ? "open" : b.limit / 60;
   $("quality").value =
@@ -909,7 +948,11 @@ function controls() {
   window.addEventListener(
     "pointerdown",
     (e) => {
-      if (!sound.ctx && !e.target.closest("#sound,#settings,#options,#action"))
+      if (
+        (!b.planning || e.target.id === "startBattle") &&
+        !sound.ctx &&
+        !e.target.closest("#sound,#settings,#options,#action")
+      )
         $("sound").click();
     },
     true,
@@ -965,6 +1008,12 @@ function controls() {
   });
   window.addEventListener("keydown", (e) => {
     if (options.open || dialog.open || e.repeat) return;
+    if (b.planning) {
+      if (e.key === "Escape") panel();
+      if (e.key === "Enter" && e.target === document.body)
+        $("startBattle").click();
+      return;
+    }
     const k = e.key.toLowerCase();
     keys.add(k);
     if (driver.unit) {
@@ -1005,6 +1054,10 @@ function controls() {
     }
     if (k === "escape") {
       if (plotting || selected >= 0) select(-1);
+      else if (document.body.classList.contains("weapons"))
+        $("airSupport").click();
+      else if (document.body.classList.contains("expanded"))
+        $("details").click();
       else if (!command) switchView(true);
       else panel();
     }
@@ -1129,7 +1182,18 @@ async function start() {
       if ($("chain").dataset.id === String(id)) $("chain").value = String(k);
     },
   });
-  atlas = tacticalMap(b, $("atlas"), $("map"), point, desk);
+  const setup = b.planning
+    ? planner(b, (id, k) => {
+        desk.sector(id, k);
+
+        const post = b.points[id].posts[k];
+        taskDrone(b, post.x, post.z);
+        atlas.focus(b.points[id]);
+        resize();
+        notice("Select a blue unit, then right-click to move");
+      })
+    : null;
+  atlas = tacticalMap(b, $("atlas"), $("map"), point, desk, setup);
   desk.bind();
   driver = pilot(b, cam, scene, notice);
   controls();
@@ -1168,7 +1232,7 @@ async function start() {
     let dt = clamp((now - last) / 1000, 0, 0.2);
     last = now;
     const delta =
-      paused || options.open || dialog.open || b.win !== null
+      b.planning || paused || options.open || dialog.open || b.win !== null
         ? 0
         : dt * (driver.unit ? 1 : rate);
     acc += delta;
@@ -1259,7 +1323,7 @@ async function start() {
       lastHud = now;
     }
     if (b.win !== null && !options.open && !dialog.open) panel();
-    if (!command || now - lastRender > 60) {
+    if (!b.planning && (!command || now - lastRender > 60)) {
       dome.position.copy(cam.position);
       sun.target.position.set(
         x - 30 * Math.sin(yaw),

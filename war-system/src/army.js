@@ -507,7 +507,8 @@ export function army(scene, b, kit) {
     put(groundShadows, x, y + 0.085, z, 1.32, 1.76, 1, null, 0, -Math.PI / 2);
     const moving = local
       ? Math.hypot(local.x - local.px, local.z - local.pz) > 0.075
-      : Math.hypot(u.x - u.goal.x, u.z - u.goal.z) > 2;
+      : Math.hypot(u.x - (u.steer || u.goal).x, u.z - (u.steer || u.goal).z) >
+        2;
     const duck = u.contact > b.time && i % 3 !== 0 && u.cover > 0.15;
     const a = moving
       ? Math.sin(b.time * (7.1 + (i % 5) * 0.32) + i) * (duck ? 0.24 : 0.47)
@@ -518,7 +519,10 @@ export function army(scene, b, kit) {
         : local && Math.hypot(local.px - local.x, local.pz - local.z) > 0.07
           ? Math.atan2(local.px - local.x, local.pz - local.z)
           : moving
-            ? Math.atan2(u.x - u.goal.x, u.z - u.goal.z)
+            ? Math.atan2(
+                u.x - (u.steer || u.goal).x,
+                u.z - (u.steer || u.goal).z,
+              )
             : u.side
               ? Math.PI
               : 0;
@@ -559,7 +563,7 @@ export function army(scene, b, kit) {
   }
   const frustum = new T.Frustum(),
     vp = new T.Matrix4(),
-    bounds = new T.Sphere(new T.Vector3(), 185);
+    bounds = new T.Sphere(new T.Vector3(), 245);
   return (cam) => {
     frustum.setFromProjectionMatrix(
       vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
@@ -653,7 +657,7 @@ export function army(scene, b, kit) {
       let distance = bounds.center.distanceTo(cam.position);
       const zoom = b.player ? 1 : b.drone.zoom;
       const detailRadius = b.player ? 185 : Math.min(680, 375 * zoom);
-      let near = distance < detailRadius + 185;
+      let near = distance < detailRadius + 245;
       for (let i = u.i; i < u.i + 100; i++) {
         if (b.hp[i] === 0 || b.inCare[i] === 2) continue;
         b.position(u, i, pt);

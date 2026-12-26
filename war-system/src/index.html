@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
     />
-    <title>LumenVale • Drone Command</title>
+    <title>LumenVale • Battle Lines</title>
     <!-- styles -->
   </head>
   <body class="command">
@@ -23,6 +23,7 @@
           <small>ASHEN PASS</small>
         </div>
       </div>
+      <div id="planTitle">BATTLE SETUP</div>
       <div id="tabs">
         <button id="ops" class="active">
           <svg viewBox="0 0 24 24">
@@ -62,7 +63,8 @@
             <path id="waves" d="M16 9L22 15M22 9L16 15" />
           </svg>
         </button>
-        <button id="pause" title="Pause (Space)" aria-label="Pause or resume">
+        <button id="more">More</button
+        ><button id="pause" title="Pause (Space)" aria-label="Pause or resume">
           <svg viewBox="0 0 24 24">
             <path id="pauseIcon" d="M8 5V19M16 5V19" stroke-width="3.5" />
           </svg>
@@ -94,6 +96,9 @@
           </div>
         </div>
         <div class="atlas">
+          <div id="planningLabel">
+            <b id="areaTitle">Ashen Pass</b><span>◇　Capture points</span>
+          </div>
           <canvas
             id="atlas"
             aria-label="Tactical map. Select a sector or click to issue support orders."
@@ -232,6 +237,40 @@
         </section>
       </section>
       <aside>
+        <section id="planner">
+          <div class="kicker">ASHEN PASS &nbsp; / &nbsp; PREPARATION</div>
+          <h2>Set your lines</h2>
+          <p>
+            Drag a blue or red formation within its lane. Adjust either army, or
+            start with the current positions.
+          </p>
+          <label for="theatre">Front</label>
+          <select id="theatre">
+            <option value="0">A　 Pine Ridge</option>
+            <option value="1">B　 Northwatch</option>
+            <option value="2" selected>C　 Ashen Pass</option>
+            <option value="3">D　 Ironworks</option>
+            <option value="4">E　 Port Azure</option>
+          </select>
+          <span id="areaCount"></span>
+          <div id="editForce">
+            <div class="kicker" id="leadName"></div>
+            <label for="leadRole">Lead company</label>
+            <select id="leadRole">
+              <option value="infantry">Rifle infantry</option>
+              <option value="sniper">Snipers</option>
+              <option value="special">Special forces</option>
+              <option value="scout">Scouts</option>
+            </select>
+            <label for="depth">Distance from front <b id="metres"></b></label>
+            <input id="depth" type="range" min="184" max="610" />
+          </div>
+          <button id="resetLine">Reset this front</button>
+          <div id="launch">
+            <p>All five fronts will start together. You command Vanguard.</p>
+            <button id="startBattle">Start battle　▶</button>
+          </div>
+        </section>
         <div id="feed">
           <canvas id="view" aria-label="3D battlefield"></canvas>
           <div class="shade"></div>
@@ -322,6 +361,7 @@
               Attach armor
             </button>
           </div>
+          <div id="sweep"></div>
           <div id="orders">
             <button title="Extend the route by 500 metres">Advance</button
             ><button>Hold</button><button>Withdraw</button>
@@ -330,7 +370,8 @@
             <button id="march" title="Select a destination on the map">
               Move to</button
             ><button id="callup">Call reserves</button
-            ><button id="auto">Auto</button>
+            ><button id="auto">Auto</button
+            ><button id="details">More orders</button>
           </div>
         </section>
         <section id="radio">
@@ -355,6 +396,7 @@
       <button id="topDown">Top down</button
       ><button id="moveFromAir">Move</button>
     </div>
+    <button id="airSupport">Fire support</button>
     <div id="camera">
       <button class="glass" id="mode">
         <svg viewBox="0 0 24 24">
@@ -454,11 +496,13 @@
         Command.
       </p>
       <p>
-        Select a battalion by its map label or card. Ctrl-click adds a unit.
-        Ctrl-drag selects a group. Right-click moves the selection. Click open
-        ground to send the drone. Shift-click to travel on foot. Select fire
-        support with 1–6, then click the ground or map. Right-click or Esc
-        cancels. Explosions damage both sides. M toggles sound. Space pauses.
+        Drag a formation before starting, then select Start battle. More orders
+        opens reserves and support. Select a battalion by its map label or card.
+        Ctrl-click adds a unit. Ctrl-drag selects a group. Right-click moves the
+        selection. Click open ground to send the drone. Shift-click to travel on
+        foot. Select fire support with 1–6, then click the ground or map.
+        Right-click or Esc cancels. Explosions damage both sides. M toggles
+        sound. Space pauses.
       </p>
       <footer>
         <button id="restart">Restart battle</button
