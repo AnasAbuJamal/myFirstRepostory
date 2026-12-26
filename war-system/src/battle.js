@@ -1,109 +1,185 @@
-// Simulation only. Coordinates are metres on the XZ plane, blue starts south.
-export function random(seed) {
-  return () =>
-    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-}
-export const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
-const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+import {
+  random,
+  clamp,
+  noise,
+  height,
+  river,
+  shore,
+  bridges,
+  sectors,
+} from "./terrain.js";
+export { random, clamp };
 export const supports = [
-  { name: "Barrage", delay: 11, r: 31 },
-  { name: "Airstrike", delay: 20, r: 50 },
-  { name: "Armor", delay: 24, r: 20 },
+  { name: "Barrage", delay: 24, r: 31, cost: 7 },
+  { name: "Airstrike", delay: 48, r: 50, cost: 14 },
+  { name: "Armor", delay: 80, r: 20, cost: 12 },
+  { name: "Airlift", delay: 60, r: 45, cost: 9 },
+  { name: "Naval fire", delay: 55, r: 35, cost: 11 },
+  { name: "Resupply", delay: 40, r: 175, cost: 0 },
 ];
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const owner = (p) =>
+  Math.abs(p.control) < 0.58 ? -1 : +(p.control < 0);
+const labels = ["Vanguard", "Dominion"];
+const sign = (s) => (s ? -1 : 1);
 export class Battle {
-  constructor(count = 50000, seed = 77) {
+  constructor(count = 50000, seed = 77, minutes = 35) {
     if (count % 200 || count < 200 || count > 50000)
       throw Error("Use equal companies of 100 per side");
     this.total = count;
+    this.seed = seed;
     this.time = 0;
     this.tick = 0;
     this.win = null;
+    this.limit = clamp(minutes, 30, 90) * 60;
     this.rng = random(seed);
     this.alive = [count / 2, count / 2];
     this.score = [0, 0];
-    this.cool = [0, 0, 0];
-    this.events = [];
+    this.cool = supports.map(() => 0);
     this.units = [];
-    this.vehicles = [];
+    this.events = [];
     this.houses = [];
-    this.shells = [];
+    this.vehicles = [];
     this.planes = [];
-    this.points = [
-      { x: -280, z: -73, name: "Ridge", control: 1 },
-      { x: 0, z: -115, name: "Chapel", control: 0 },
-      { x: 279, z: -91, name: "Quarry", control: -1 },
+    this.shells = [];
+    this.scars = [];
+    this.log = [];
+    this.points = sectors.map((p, id) => ({
+      ...p,
+      id,
+      order: "Auto",
+      pressure: [0, 0],
+      ammo: 100,
+      fuel: 100,
+      until: 0,
+    }));
+    this.bases = [
+      { x: 100, z: 850, name: "Vale HQ" },
+      { x: -92, z: -1050, name: "Dominion HQ" },
     ];
+    this.stock = 80;
+    this.bonus = 0;
+    this.pact = false;
+    this.truce = 0;
+    this.damage = 0;
+    this.mission = 2;
+    this.recruited = 0;
     this.dx = new Float32Array(count);
     this.dz = new Float32Array(count);
     this.hp = new Uint8Array(count).fill(100);
-    let r = this.rng;
+    this.teams = [];
+    const r = this.rng;
     for (let side = 0; side < 2; side++) {
-      const sign = side ? -1 : 1;
+      const dir = sign(side);
       for (let j = 0; j < count / 200; j++) {
-        const p = this.points[(j + 1) % 3],
-          front = j < 9;
-        const x =
-          p.x + (front ? (Math.floor(j / 3) - 1) * 58 : (r() - 0.5) * 1180);
-        const z = p.z + sign * (front ? 84 + r() * 40 : 190 + r() * 1160);
-        let i = this.units.length * 100;
-        this.units.push({
-          x: z > 50 && z < 126 && Math.abs(x) < 22 ? (x < 0 ? -21 : 21) : x,
-          z,
-          side,
-          i,
-          n: 100,
-          goal: { x: p.x + (r() - 0.5) * 127, z: p.z + (r() - 0.5) * 101 },
-          speed: 2.6 + r() * 1.8,
-          ready: r() * 4,
-        });
-        for (let a = 0; a < 100; a++) {
-          this.dx[i + a] = ((a % 10) - 4.5) * 3.4 + (r() - 0.5) * 3.1;
-          this.dz[i + a] = (Math.floor(a / 10) - 4.5) * 3.6 + (r() - 0.5) * 3.3;
+        let sector = (j + 2) % 5,
+          p = this.points[sector],
+          i = this.units.length * 100;
+        let flank = (r() - 0.5) * 382,
+          depth = j < 5 ? 100 + r() * 36 : 140 + r() * 740;
+        if (j === 0) {
+          flank = side ? 25 : -26;
+          depth = side ? 94 : 162;
         }
+        const u = {
+          i,
+          side,
+          sector,
+          n: 100,
+          x: p.x + flank,
+          z: p.z + dir * depth,
+          flank,
+          depth,
+          role: j % 11 === 5 ? "sniper" : j % 7 === 3 ? "special" : "infantry",
+          speed: 1.35 + r() * 1.4,
+          ready: r() * 6,
+          phase: r() * 6,
+          retreat: 0,
+          cover: 0,
+          update: 0,
+          cohort: j % 6,
+        };
+        this.units.push(u);
+        for (let a = 0; a < 10; a++) {
+          const angle = r() * 6.283,
+            rad = Math.sqrt(r()) * 53;
+          const team = {
+            x: Math.cos(angle) * rad,
+            z: Math.sin(angle) * rad * 0.76,
+            phase: r() * 6,
+            pace: 0.06 + r() * 0.14,
+            wx: 0,
+            wz: 0,
+            deltaX: 0,
+            deltaZ: 0,
+          };
+          this.teams.push(team);
+          for (let k = 0; k < 10; k++) {
+            let q = i + a * 10 + k,
+              l = r() * 6.283,
+              d = Math.sqrt(r()) * 13;
+            this.dx[q] = team.x + Math.cos(l) * d;
+            this.dz[q] = team.z + Math.sin(l) * d;
+          }
+        }
+        this.route(u);
       }
-      for (let j = 0; j < 33; j++) {
-        let p = this.points[(j + 1) % 3];
+      for (let j = 0; j < 35; j++) {
+        const idx = (j + 2) % 5,
+          p = this.points[idx],
+          kind = j >= 25 ? "gun" : j % 4 === 2 ? "apc" : "tank";
         this.vehicle(
           side,
-          j >= 24 ? "gun" : "tank",
-          p.x + (r() - 0.5) * 295,
-          p.z + sign * (j >= 24 ? 380 + r() * 320 : 78 + r() * 376),
-          p,
+          kind,
+          p.x + (r() - 0.5) * 320,
+          p.z + dir * (kind === "gun" ? 500 + r() * 240 : 150 + r() * 390),
+          { x: p.x + (r() - 0.5) * 210, z: p.z + dir * (25 + r() * 143) },
         );
       }
+      this.vehicle(side, "ship", 1490, dir * 442, { x: 1470, z: dir * 152 }, 3);
+      this.vehicle(
+        side,
+        "heli",
+        pX(side),
+        dir * 415,
+        { x: pX(side), z: dir * 98 },
+        23,
+      );
     }
-    this.vehicle(0, "tank", 4, 81, this.points[1], 1.55);
-    this.vehicle(0, "tank", -10, 53, this.points[1], 2.2);
-    this.vehicle(0, "gun", -14, 75, this.points[1]);
+    function pX(s) {
+      return s ? -458 : 180;
+    }
+    this.vehicle(0, "tank", 4, 81, { x: -5, z: -68 }, 1.8);
+    this.vehicle(0, "apc", -8, 51, { x: -17, z: -75 }, 2.35);
+    this.vehicle(0, "gun", -14, 75, this.points[2]);
     for (let p of this.points) {
       for (let k = 0; k < 29; k++) {
         let x =
             p.x + (k % 2 ? 1 : -1) * (18 + Math.floor(k / 10) * 25 + r() * 7),
           z = p.z + (((k >> 1) % 5) - 2) * 26 + r() * 5;
-        this.houses.push({
+        this.house(
           x,
           z,
-          hp: 130,
-          kind: k === 1 ? "tower" : "house",
-          floors: k === 1 ? 4 : r() < 0.48 ? 1 : 2,
-        });
+          k === 1 ? "tower" : "house",
+          k === 1 ? 4 : r() < 0.48 ? 1 : 2,
+        );
       }
+      for (let s of [-1, 1]) this.house(p.x + s * 46, p.z + 75, "wall", 1, 80);
     }
-    this.houses.push(
-      { x: 27, z: 8, hp: 100, floors: 2, kind: "house" },
-      { x: -41, z: 14, hp: 100, floors: 1, kind: "house" },
-    );
-    // Only inspect houses in the same 64 m cell as the squad.
+    this.house(27, 8);
+    this.house(-41, 14);
+    for (let z of bridges) this.house(river(z), z, "bridge", 1, 240);
+    for (let h of this.bases) this.house(h.x, h.z, "base", 3, 560);
     this.blocks = new Map();
     for (const h of this.houses) {
       for (
-        let a = Math.floor((h.x - 33) / 64);
-        a <= Math.floor((h.x + 33) / 64);
+        let a = Math.floor((h.x - 12) / 48);
+        a <= Math.floor((h.x + 12) / 48);
         a++
       )
         for (
-          let f = Math.floor((h.z - 33) / 64);
-          f <= Math.floor((h.z + 33) / 64);
+          let f = Math.floor((h.z - 12) / 48);
+          f <= Math.floor((h.z + 12) / 48);
           f++
         ) {
           const key = a + f * 128;
@@ -111,18 +187,183 @@ export class Battle {
           this.blocks.get(key).push(h);
         }
     }
-    this.fly(0, { x: -34, z: -67 }, 1.86);
-    this.fly(1, { x: 122, z: -97 }, 8);
+    this.fly(0, { x: -34, z: -67 }, 2.1);
+    this.fly(1, { x: 122, z: -97 }, 10, "bomber");
     for (const [x, z, t] of [
       [-38, -6, 0.6],
       [45, -38, 1.9],
       [-20, -117, 3.7],
       [25, 7, 6.8],
     ])
-      this.fire(this.vehicles[25], { x, z }, t, 15, 155);
+      this.fire(this.vehicles[25], { x, z }, t, 15, 100);
+    this.report("Five sectors linked to command", "net");
+    this.report("Vanguard moving into Ashen Pass", "order");
+  }
+  house(x, z, kind = "house", floors = 2, hp = 130) {
+    this.houses.push({ x, z, kind, floors, hp, max: hp, burn: 0 });
+  }
+  report(text, type = "net") {
+    this.log.unshift({ text, type, time: this.time });
+    this.log.length = Math.min(36, this.log.length);
+  }
+  get phase() {
+    return ["Contact", "Breakthrough", "Counterattack", "Last stand"][
+      Math.min(3, Math.floor((this.time * 4) / this.limit))
+    ];
+  }
+  get bridgeUp() {
+    return this.houses.some((h) => h.kind === "bridge" && h.hp > 0);
+  }
+  get hq() {
+    return this.houses.find((h) => h.kind === "base" && h.z > 0);
+  }
+  route(u) {
+    const p = this.points[u.sector],
+      t = this.time,
+      dir = sign(u.side);
+    const cycle = (u.cohort + Math.floor(t / 120)) % 6;
+    const focus = this.mission === p.id;
+    const order =
+      !u.side && p.order !== "Auto" ? p.order : focus ? "Advance" : "Auto";
+    let depth =
+      cycle === 5
+        ? 600
+        : cycle === 4
+          ? 365
+          : cycle === 3
+            ? 205
+            : cycle === 2
+              ? 106
+              : 34;
+    if (this.total <= 5000 && cycle >= 4) depth *= 0.53;
+    if (order === "Advance") depth = depth * 0.58 - 42;
+    if (order === "Hold") depth = 65 + depth * 0.47;
+    if (order === "Withdraw" || u.retreat > t || (p.ammo < 9 && !u.side))
+      depth = 350 + depth * 0.42;
+    if (u.role === "sniper") depth += 75;
+    if (u.role === "special") depth -= 33;
+    const anim = Math.sin(u.phase + t * 0.019);
+    u.state = depth > 316 ? "Reserve" : depth < 76 ? "Advance" : "Hold";
+    u.goal = {
+      x: clamp(
+        p.x + u.flank * (depth < 82 ? 0.59 : 1) + anim * 33,
+        -1280,
+        1180,
+      ),
+      z: p.z + dir * (depth + anim * 36),
+    };
+    u.update = t + 8 + this.rng() * 6;
+  }
+  // Teams move on separate paths around their company. Ten soldiers share a path,
+  // with irregular individual spacing, local cover and independent step phases.
+  formation(u) {
+    const t = this.time;
+    if (u.update <= t) this.route(u);
+    const cover = u.contact > t || u.state === "Hold";
+    let safe = 0;
+    for (let a = 0; a < 10; a++) {
+      let team = this.teams[u.i / 10 + a],
+        angle = t * team.pace + team.phase;
+      let wx = Math.sin(angle) * 7,
+        wz = Math.cos(angle * 0.8) * 8;
+      let tx = u.x + team.x + wx,
+        tz = u.z + team.z + wz;
+      const near = this.blocks.get(
+        Math.floor(tx / 48) + 128 * Math.floor(tz / 48),
+      );
+      let bias = 0;
+      if (cover) {
+        bias = noise(tx * 0.023, tz * 0.023);
+        if (near?.some((h) => h.hp > 0)) bias = 1;
+        safe += bias;
+      }
+      if (cover && near) {
+        const wall = near.find(
+          (h) => h.hp > 0 && Math.abs(h.x - tx) < 16 && Math.abs(h.z - tz) < 17,
+        );
+        if (wall) {
+          wx += clamp(wall.x - tx, -3, 3);
+          wz += clamp(wall.z + sign(u.side) * 8 - tz, -4, 4);
+        }
+      }
+      const wx0 = team.wx || 0,
+        wz0 = team.wz || 0;
+      team.deltaX = wx - wx0;
+      team.deltaZ = wz - wz0;
+      team.wx = wx;
+      team.wz = wz;
+      for (let k = 0; k < 10; k++) {
+        const i = u.i + a * 10 + k;
+        if (!this.hp[i]) continue;
+        this.dx[i] += wx - wx0;
+        this.dz[i] += wz - wz0;
+      }
+    }
+    u.cover = safe * 0.068;
+  }
+  // Use the same local position for rendering, hit detection and player fire.
+  position(u, i, out) {
+    const team = this.teams[Math.floor(i / 10)],
+      blend = 1 - (this.time % 1);
+    let x = u.x + this.dx[i] - (team.deltaX || 0) * blend,
+      z = u.z + this.dz[i] - (team.deltaZ || 0) * blend;
+    const nearby = this.blocks.get(
+      Math.floor(x / 48) + 128 * Math.floor(z / 48),
+    );
+    if (nearby)
+      for (let h of nearby) {
+        if (h.hp <= 0 || h.kind === "bridge") continue;
+        let w = h.kind === "tower" ? 4 : h.kind === "wall" ? 10 : 7,
+          l = h.kind === "wall" ? 1 : 6;
+        const dx = x - h.x,
+          dz = z - h.z;
+        if (Math.abs(dx) < w && Math.abs(dz) < l) {
+          if (w - Math.abs(dx) < l - Math.abs(dz))
+            x = h.x + Math.sign(dx || 1) * (w + 0.33);
+          else z = h.z + Math.sign(dz || 1) * (l + 0.33);
+        }
+      }
+    if (Math.abs(x - river(z)) < 24)
+      x = river(z) + Math.sign(x - river(z) || 1) * 26;
+    out.x = x;
+    out.z = z;
+    return out;
+  }
+  order(id, action) {
+    const p = this.points[id];
+    if (
+      !p ||
+      this.win !== null ||
+      !["Advance", "Hold", "Withdraw", "Auto"].includes(action)
+    )
+      return false;
+    p.order = action;
+    for (const u of this.units) if (!u.side && u.sector === id) this.route(u);
+    for (const v of this.vehicles)
+      if (
+        !v.side &&
+        v.hp > 0 &&
+        !v.player &&
+        ["apc", "tank"].includes(v.kind) &&
+        this.closest(v).id === id
+      ) {
+        v.goal = {
+          x: p.x + this.rng() * 158 - 79,
+          z:
+            p.z +
+            (action === "Withdraw" ? 420 : action === "Advance" ? -72 : 91),
+        };
+      }
+    this.report(p.name + " · " + action, "order");
+    return true;
+  }
+  closest(a) {
+    return this.points.reduce((p, q) => (dist(p, a) < dist(q, a) ? p : q));
   }
   vehicle(side, kind, x, z, goal, speed = 5.5) {
-    const v = {
+    const hp =
+      { tank: 210, apc: 145, ship: 420, heli: 100, jet: 110 }[kind] || 95;
+    let v = {
       side,
       kind,
       x,
@@ -130,8 +371,12 @@ export class Battle {
       goal,
       speed,
       angle: side ? Math.PI : 0,
-      hp: kind === "tank" ? 210 : 95,
-      ready: this.time + this.rng() * 6,
+      hp,
+      max: hp,
+      ready: this.time + this.rng() * 8,
+      alt: kind === "heli" ? 36 : kind === "jet" ? 85 : 0,
+      ammo: 32,
+      fuel: 100,
     };
     this.vehicles.push(v);
     return v;
@@ -139,7 +384,7 @@ export class Battle {
   emit(type, obj) {
     this.events.push({ type, ...obj });
   }
-  fire(from, to, duration, r, power, kind = "shell") {
+  fire(from, to, duration, r, power, kind = "shell", collateral = 1) {
     this.shells.push({
       ax: from.x,
       az: from.z,
@@ -150,35 +395,53 @@ export class Battle {
       r,
       power,
       kind,
+      collateral,
+      alt: from.alt || 0,
     });
     if (kind === "shell") this.emit("shot", { x: from.x, z: from.z });
   }
-  fly(side, target, delay) {
+  fly(side, target, delay, kind = "jet", auto = false) {
     this.planes.push({
       side,
       x: target.x,
       z: target.z,
       pass: this.time + delay,
       drop: 0,
+      kind,
+      hp: 120,
+      auto,
     });
+  }
+  available(id) {
+    return (
+      this.win === null &&
+      supports[id] &&
+      this.cool[id] <= this.time &&
+      this.stock >= supports[id].cost &&
+      (id !== 4 ||
+        this.vehicles.some((v) => v.kind === "ship" && !v.side && v.hp > 0))
+    );
   }
   command(id, x, z) {
     if (
-      this.win !== null ||
-      !supports[id] ||
-      this.cool[id] > this.time ||
+      !this.available(id) ||
       !Number.isFinite(x + z) ||
-      Math.max(Math.abs(x), Math.abs(z)) > 2400
+      Math.max(Math.abs(x), Math.abs(z)) > 2400 ||
+      this.truce > this.time
     )
       return false;
+    if ((id === 2 || id === 3) && x > shore(z) - 55) return false;
     this.cool[id] = this.time + supports[id].delay;
-    let r = this.rng;
-    if (id === 0) {
+    this.stock -= supports[id].cost;
+    let p = this.closest({ x, z }),
+      r = this.rng;
+    if (id === 0 || id === 4) {
+      const guns = this.vehicles.filter(
+        (v) => !v.side && v.kind === (id === 4 ? "ship" : "gun") && v.hp > 0,
+      );
       for (let k = 0; k < 8; k++)
         this.fire(
-          this.vehicles.filter(
-            (v) => v.side === 0 && v.kind === "gun" && v.hp > 0,
-          )[k] ?? { x: -180, z: 1700 },
+          guns[k % guns.length] ?? { x: -180, z: 1700 },
           {
             x: x + (k ? 36 * (r() - 0.5) : 0),
             z: z + (k ? 36 * (r() - 0.5) : 0),
@@ -187,18 +450,50 @@ export class Battle {
           18,
           185,
         );
-    } else if (id === 1) this.fly(0, { x, z }, 3);
-    else
+    } else if (id === 1) this.fly(0, { x, z }, 3, "bomber");
+    else if (id === 2)
       for (let k = -1; k < 2; k++)
         this.vehicle(
           0,
-          "tank",
+          k ? "tank" : "apc",
           x + 16 * k,
           Math.min(2600, z + 135),
           { x: x + 16 * k, z },
           10,
         );
+    else if (id === 3) {
+      const heli = this.vehicle(0, "heli", x - 196, z + 213, { x, z }, 34);
+      heli.airlift = p.id;
+    } else {
+      p.ammo = p.fuel = 100;
+      for (const v of this.vehicles)
+        if (!v.side && dist(v, { x, z }) < 175) {
+          v.fuel = 100;
+          v.ammo = 32;
+        }
+    }
+    this.report(supports[id].name + " · " + p.name, "order");
     return true;
+  }
+  recruit(id, n = 160) {
+    let restored = 0;
+    for (const u of this.units) {
+      if (u.side || u.sector !== id || u.n === 100) continue;
+      for (let i = u.i; i < u.i + 100 && restored < n; i++)
+        if (!this.hp[i]) {
+          this.hp[i] = 100;
+          u.n++;
+          this.alive[0]++;
+          restored++;
+        }
+    }
+    this.recruited += restored;
+    if (restored)
+      this.report(
+        restored + " replacements · " + this.points[id].name,
+        "order",
+      );
+    return restored;
   }
   hurt(u, i, amount) {
     if (!this.hp[i]) return;
@@ -208,30 +503,59 @@ export class Battle {
       u.n--;
     }
   }
-  blast({ x, z, r, power }) {
-    this.emit("blast", { x, z, r });
+  damageObject(v, amount) {
+    if (v.hp <= 0) return;
+    let before = v.hp;
+    v.hp = Math.max(0, v.hp - amount);
+    if (v.floors && before !== v.hp) {
+      this.damage++;
+      if (before > v.max * 0.68 && v.hp <= v.max * 0.68)
+        this.emit("glass", { x: v.x, z: v.z });
+      if (v.hp < v.max * 0.45 && !v.burn) v.burn = this.time + 32;
+    }
+    if (v.hp <= 0) {
+      if (v.alt > 0) {
+        v.crashing = true;
+        return;
+      }
+      this.emit("collapse", { x: v.x, z: v.z, kind: v.kind, floors: v.floors });
+      if (["tower", "bridge", "base", "ship"].includes(v.kind))
+        this.report(this.closest(v).name + " · " + v.kind + " lost", "alert");
+    }
+  }
+  blast({ x, z, r, power, collateral = 1 }) {
+    this.emit("blast", { x, z, r, cut: collateral === 1 || r >= 20 });
+    this.scars.push({ x, z, r, cut: collateral === 1 || r >= 20 });
+    if (this.scars.length > 3200) this.scars.shift();
+    const pt = {};
     for (let u of this.units) {
-      if (!u.n || Math.abs(u.x - x) > r + 19 || Math.abs(u.z - z) > r + 19)
+      if (!u.n || Math.abs(u.x - x) > r + 94 || Math.abs(u.z - z) > r + 94)
         continue;
       for (let i = u.i; i < u.i + 100; i++) {
-        let d = Math.hypot(u.x + this.dx[i] - x, u.z + this.dz[i] - z);
-        if (d < r) this.hurt(u, i, power * (1 - d / r));
+        if (!this.hp[i]) continue;
+        this.position(u, i, pt);
+        let d = Math.hypot(pt.x - x, pt.z - z);
+        if (d < r) this.hurt(u, i, power * (1 - d / r) * (1 - u.cover * 0.5));
       }
     }
     for (let list of [this.vehicles, this.houses])
       for (let v of list) {
         if (v.hp <= 0) continue;
-        let d = Math.max(0, Math.hypot(v.x - x, v.z - z) - (v.floors ? 6 : 2));
-        if (d >= r) continue;
-        v.hp -= power * (1 - d / r);
-        if (v.hp <= 0)
-          this.emit("collapse", {
-            x: v.x,
-            z: v.z,
-            kind: v.kind,
-            floors: v.floors,
-          });
+        let d = Math.max(
+          0,
+          Math.hypot(v.x - x, v.z - z, v.alt || 0) - (v.floors ? 6 : 2),
+        );
+        if (d < r)
+          this.damageObject(
+            v,
+            power * (1 - d / r) * (v.floors ? collateral : 1),
+          );
       }
+    if (this.player && dist(this.player, { x, z }) < r)
+      this.player.hp = Math.max(
+        0,
+        this.player.hp - power * (1 - dist(this.player, { x, z }) / r),
+      );
   }
   nearest(a, max) {
     let best = null,
@@ -246,122 +570,269 @@ export class Battle {
     }
     return best;
   }
+  logistics() {
+    const t = this.time,
+      r = this.rng;
+    this.stock = Math.min(
+      100,
+      this.stock + (this.hq.hp > 0 ? 0.19 : 0.056) + (this.pact ? 0.084 : 0),
+    );
+    if (this.tick % 720 === 0 && owner(this.points[this.mission]) === 0) {
+      this.stock = Math.min(100, this.stock + 18);
+      this.bonus += 18;
+      this.report("Priority held · +18 supply", "order");
+    }
+    this.mission = (2 + Math.floor(t / 180) * 3) % 5;
+    if (this.tick % 720 === 0)
+      this.report(
+        "Priority sector · " + this.points[this.mission].name,
+        "alert",
+      );
+    for (let p of this.points) {
+      const link = this.hq.hp > 0 && (p.id !== 0 || this.bridgeUp);
+      const active = p.order === "Advance";
+      p.ammo = clamp(
+        p.ammo + (link ? 0.087 : 0) - (active ? 0.245 : 0.086),
+        0,
+        100,
+      );
+      p.fuel = clamp(
+        p.fuel + (link ? 0.09 : 0) - (active ? 0.188 : 0.08),
+        0,
+        100,
+      );
+      p.pressure = [0, 0];
+    }
+    for (let h of this.houses)
+      if (h.burn > t) {
+        if (h.hp > 0) this.damageObject(h, 0.67);
+        if (r() < 0.18) this.emit("smolder", { x: h.x, z: h.z });
+        if (r() < 0.008)
+          for (let k of this.houses)
+            if (!k.burn && k.hp > 0 && k !== h && dist(k, h) < 29) {
+              k.burn = t + 22;
+              break;
+            }
+      }
+    if (this.tick % 360 === 0) {
+      for (let s = 0; s < 2; s++) {
+        let p = this.points[s ? this.mission : Math.floor(r() * 5)];
+        this.vehicle(
+          s,
+          r() < 0.35 ? "apc" : "tank",
+          p.x + r() * 125 - 65,
+          p.z + sign(s) * 540,
+          { x: p.x + r() * 98 - 49, z: p.z + sign(s) * 85 },
+          7,
+        );
+      }
+      this.report("Reinforcements dispatched", "order");
+    }
+  }
   think() {
     let r = this.rng,
       t = this.time;
+    const second = this.tick % 4 === 0,
+      peace = this.truce > t;
+    if (second) this.logistics();
     for (let u of this.units) {
-      if (!u.n || t < u.ready) continue;
-      u.ready = t + 0.9 + r() * 1.7;
-      const enemy = this.nearest(u, 196);
+      if (!u.n) continue;
+      const p = this.points[u.sector];
+      if (second) {
+        this.formation(u);
+        const d = dist(u, p);
+        if (d < 185)
+          p.pressure[u.side] +=
+            u.n *
+            (1 - d / 256) *
+            (u.side ? 1 : 0.78 + p.ammo * 0.0022) *
+            (u.role === "special" ? 1.35 : 1);
+      }
+      if (peace || t < u.ready) continue;
+      const sniper = u.role === "sniper";
+      u.ready = t + (sniper ? 5 : 2.8) + r() * 3.5;
+      const enemy = this.nearest(u, sniper ? 395 : 204);
       if (!enemy) continue;
-      let n = Math.ceil(u.n * 0.065);
+      u.contact = t + 8;
+      const strength =
+        (u.side ? 1 : 0.32 + p.ammo * 0.0068) *
+        (u.role === "special" ? 1.4 : 1);
+      const n = Math.ceil(u.n * 0.019);
       for (let j = 0; j < n; j++)
-        this.hurt(enemy, enemy.i + Math.floor(r() * 100), 30 + r() * 65);
+        this.hurt(
+          enemy,
+          enemy.i + Math.floor(r() * 100),
+          (sniper ? 85 : 28 + r() * 28) * strength * (1 - enemy.cover),
+        );
+      if (u.n < 55 && u.retreat < t && r() < 0.17) {
+        u.retreat = t + 95;
+        this.route(u);
+      }
       this.emit("burst", { x: u.x, z: u.z, tx: enemy.x, tz: enemy.z });
+      if (u.side && this.player && dist(u, this.player) < 95)
+        this.player.hp = Math.max(0, this.player.hp - 4);
     }
     for (let v of this.vehicles) {
-      if (v.hp <= 0 || v.ready > t) continue;
-      let gun = v.kind === "gun",
-        enemy = this.nearest(v, gun ? 1300 : 330);
-      v.ready = t + (gun ? 9 : 5) + r() * 6;
+      if (v.hp <= 0 || v.player) continue;
+      let p = this.closest(v);
+      if (second) {
+        if (dist(v, p) < 155) p.pressure[v.side] += v.kind === "tank" ? 84 : 45;
+        if (v.ammo < 4 && (v.side || p.ammo > 25)) v.ammo += 0.3;
+        if (v.alt && this.nearest(v, 185) && r() < 0.08)
+          this.damageObject(v, 12);
+        if (v.airlift !== undefined && dist(v, v.goal) < 12) {
+          this.recruit(v.airlift, 120);
+          p.ammo = 100;
+          delete v.airlift;
+          v.goal = { x: v.x - 100, z: v.z + 85 };
+        }
+      }
+      if (peace || v.ready > t || v.hp <= 0 || v.ammo < 1) continue;
+      let gun = v.kind === "gun" || v.kind === "ship",
+        enemy = this.nearest(v, gun ? 1100 : 300);
+      v.ready = t + (gun ? 19 : 8) + r() * 10;
       if (!gun) {
         let range = enemy ? dist(v, enemy) : 330;
         for (let other of this.vehicles)
-          if (other.side !== v.side && other.hp > 0 && dist(v, other) < range) {
+          if (
+            other.side !== v.side &&
+            other.hp > 0 &&
+            dist(v, other) < range &&
+            !other.alt
+          ) {
             enemy = other;
             range = dist(v, other);
           }
       }
       if (!enemy) continue;
-      let scatter = enemy.kind ? 9 : 53;
-      let target = {
-        x: enemy.x + (r() - 0.5) * scatter,
-        z: enemy.z + (r() - 0.5) * scatter,
-      };
+      let spread = enemy.kind ? 12 : 104,
+        target = {
+          x: enemy.x + (r() - 0.5) * spread,
+          z: enemy.z + (r() - 0.5) * spread,
+        };
       v.aim = Math.atan2(v.x - target.x, v.z - target.z);
-      this.fire(v, target, gun ? 3.1 : 1.15, gun ? 17 : 10, gun ? 162 : 124);
-    }
-    for (let p of this.points) {
-      let force = 0;
-      for (let u of this.units)
-        if (u.n && dist(u, p) < 87) force += u.n * (u.side ? -1 : 1);
-      for (let v of this.vehicles)
-        if (v.hp > 0 && dist(v, p) < 87) force += 75 * (v.side ? -1 : 1);
-      p.control = clamp(p.control + clamp(force / 1300, -0.065, 0.065), -1, 1);
-      if (Math.abs(p.control) > 0.65) this.score[p.control > 0 ? 0 : 1] += 0.25;
-    }
-    if (this.tick % 56 === 0) {
-      let side = (this.tick / 56) % 2;
-      let target = this.nearest({ side, x: 0, z: -100 }, 2000);
-      if (target) this.fly(side, target, 4);
-    }
-    for (let side = 0; side < 2; side++)
-      if (this.alive[1 - side] === 0 || this.score[side] >= 400)
-        this.win = side;
-    if (t >= 420)
-      this.win = +(
-        this.score[1] + this.alive[1] / this.total >
-        this.score[0] + this.alive[0] / this.total
+      v.ammo--;
+      this.fire(
+        v,
+        target,
+        gun ? 3.1 : 1.15,
+        gun ? 14 : 10,
+        gun ? 124 : 103,
+        "shell",
+        0.117,
       );
-  }
-  avoidWalls(u, dt) {
-    // Local separation from intact buildings. Sliding is approximate at corners.
-    const close = this.blocks.get(
-      Math.floor(u.x / 64) + 128 * Math.floor(u.z / 64),
-    );
-    if (!close) return;
-    for (const h of close) {
-      if (h.hp <= 0) continue;
-      const w = h.kind === "tower" ? 4 : 7;
-      if (u.kind) {
-        const dx = u.x - h.x,
-          dz = u.z - h.z;
-        if (Math.abs(dx) < w + 3 && Math.abs(dz) < w + 3) {
-          if (Math.abs(dz) > w + 1) u.z = h.z + Math.sign(dz) * (w + 2);
-          u.x += Math.sign(dx || 1) * dt * u.speed;
-        }
-        continue;
-      }
-      if (Math.abs(u.x - h.x) > 26 || Math.abs(u.z - h.z) > 26) continue;
-      for (let i = u.i; i < u.i + 100; i++) {
-        const dx = u.x + this.dx[i] - h.x,
-          dz = u.z + this.dz[i] - h.z;
-        if (Math.abs(dx) >= w + 0.45 || Math.abs(dz) >= w) continue;
-        if (Math.abs(dz) > w - 0.55)
-          this.dz[i] = clamp(h.z - u.z + Math.sign(dz) * (w - 0.15), -18, 18);
-        this.dx[i] = clamp(
-          this.dx[i] + Math.sign(dx || 1) * u.speed * dt,
-          -18,
-          18,
-        );
-      }
     }
+    if (second && !peace)
+      for (let p of this.points) {
+        const old = owner(p),
+          net = p.pressure[0] - p.pressure[1];
+        p.control = clamp(
+          p.control + clamp(net / (this.total * 0.61), -0.024, 0.024),
+          -1,
+          1,
+        );
+        let side = owner(p);
+        if (old !== side)
+          this.report(
+            p.name +
+              " · " +
+              (side < 0 ? "contested" : labels[side] + " control"),
+            side === 0 ? "order" : "alert",
+          );
+        if (side >= 0) this.score[side] += this.mission === p.id ? 2 : 1;
+      }
+    if (!peace && this.tick % 152 === 0) {
+      let side = (this.tick / 152) % 2,
+        p = this.points[this.mission],
+        target = this.nearest({ side, x: p.x, z: p.z }, 1200);
+      if (target) this.fly(side, target, 4, r() < 0.5 ? "jet" : "bomber", true);
+    }
+    if (this.tick >= this.limit * 4) this.finish();
+  }
+  finish(
+    reason = "Time elapsed",
+    winner = +(
+      this.score[1] + this.alive[1] / this.total >
+      this.score[0] + this.alive[0] / this.total
+    ),
+  ) {
+    this.win = winner;
+    this.reason = reason;
+    this.report(reason);
   }
   step(dt) {
     if (this.win !== null) return;
     this.time += dt;
     for (let list of [this.units, this.vehicles])
       for (let u of list) {
-        if (u.n === 0 || u.hp <= 0 || u.kind === "gun") continue;
+        if (u.crashing) {
+          u.alt -= dt * 28;
+          u.x -= Math.sin(u.angle) * dt * 18;
+          u.z -= Math.cos(u.angle) * dt * 18;
+          if (u.alt <= 0) {
+            u.crashing = false;
+            u.alt = 0;
+            this.blast({ x: u.x, z: u.z, r: 19, power: 145 });
+            this.emit("collapse", { x: u.x, z: u.z, kind: u.kind });
+          }
+          continue;
+        }
+        if (u.n === 0 || u.hp <= 0 || u.kind === "gun" || u.player) continue;
         let d = dist(u, u.goal);
         if (d < 2) continue;
-        let s = Math.min(1, (dt * u.speed) / d);
-        if (u.kind) u.angle = Math.atan2(u.x - u.goal.x, u.z - u.goal.z);
+        let speed = u.speed;
+        if (u.kind) {
+          if (u.fuel <= 0) continue;
+          u.angle = Math.atan2(u.x - u.goal.x, u.z - u.goal.z);
+          u.fuel = Math.max(0, u.fuel - speed * dt * 0.014);
+          if (!u.side && this.closest(u).fuel < 10) speed *= 0.45;
+        } else if (u.contact > this.time && u.state !== "Reserve")
+          speed *= u.role === "special" ? 0.73 : 0.46;
+        let s = Math.min(1, (dt * speed) / d);
         u.x += (u.goal.x - u.x) * s;
         u.z += (u.goal.z - u.z) * s;
-        this.avoidWalls(u, dt);
+        if (!u.alt && u.kind !== "ship") {
+          u.x = Math.min(u.x, shore(u.z) - 60);
+          if (u.kind) {
+            const nearby = this.blocks.get(
+              Math.floor(u.x / 48) + 128 * Math.floor(u.z / 48),
+            );
+            if (nearby)
+              for (const h of nearby) {
+                if (h.hp <= 0 || h.kind === "bridge") continue;
+                let dx = u.x - h.x,
+                  dz = u.z - h.z;
+                const w = h.kind === "tower" ? 6 : h.kind === "wall" ? 12 : 9,
+                  l = h.kind === "wall" ? 3 : 8;
+                if (Math.abs(dx) < w && Math.abs(dz) < l) {
+                  if (w - Math.abs(dx) < l - Math.abs(dz)) {
+                    u.x = h.x + Math.sign(dx || 1) * w;
+                    u.z += Math.sign(dz || 1) * speed * dt;
+                  } else {
+                    u.z = h.z + Math.sign(dz || 1) * l;
+                    u.x += Math.sign(dx || 1) * speed * dt;
+                  }
+                }
+              }
+          }
+        }
       }
     for (let p of this.planes) {
-      const dir = p.side ? -1 : 1;
-      while (p.drop < 6 && this.time >= p.pass - 1.4 + p.drop * 0.16) {
+      const dir = sign(p.side);
+      while (
+        p.hp > 0 &&
+        p.drop < 6 &&
+        this.time >= p.pass - 1.4 + p.drop * 0.16
+      ) {
         const q = (p.drop++ - 2.5) * 14;
         this.fire(
           { x: p.x + dir * (q - 87), z: p.z - dir * 19 },
           { x: p.x + dir * q, z: p.z + dir * q * 0.22 },
           1,
-          23,
-          238,
+          22,
+          212,
           "bomb",
+          p.auto ? 0.32 : 1,
         );
       }
     }
@@ -369,7 +840,7 @@ export class Battle {
     for (let j = this.shells.length - 1; j >= 0; j--)
       if (this.shells[j].end <= this.time)
         this.blast(this.shells.splice(j, 1)[0]);
-    while (this.tick < Math.floor(this.time * 4)) {
+    while (this.tick < Math.floor(this.time * 4 + 1e-7) && this.win === null) {
       this.tick++;
       this.think();
     }

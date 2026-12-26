@@ -1,37 +1,9 @@
 import * as T from "three";
-import { random, clamp } from "./battle.js";
+
+import { random, clamp, noise, road, height, shore, river } from "./terrain.js";
+export { noise, road, height };
 const r = random(789),
   table = Float32Array.from({ length: 65536 }, () => r());
-const mix = (a, b, t) => a + (b - a) * t;
-const smooth = (t) => t * t * (3 - 2 * t);
-export function noise(x, y) {
-  const i = Math.floor(x),
-    j = Math.floor(y),
-    u = smooth(x - i),
-    v = smooth(y - j),
-    a = (j & 255) * 256,
-    b = ((j + 1) & 255) * 256,
-    l = i & 255,
-    h = (i + 1) & 255;
-  return mix(
-    mix(table[a + l], table[a + h], u),
-    mix(table[b + l], table[b + h], u),
-    v,
-  );
-}
-export const road = (z) =>
-  Math.sin((z - 90) / 34) * 4 + Math.sin((z - 85) / 97) * 8;
-export function height(x, z) {
-  const outward = clamp((Math.hypot(x, z + 110) - 310) / 540, 0, 1);
-  return (
-    (noise(3 + x * 0.004, 7 + z * 0.004) - 0.5) * (16 + outward * 115) +
-    (noise(x * 0.017, z * 0.017) - 0.5) * (3.2 + outward * 23) +
-    0.48 * noise(x * 0.082, z * 0.082) +
-    9 * smooth(clamp((z + 20) / 130, 0, 1)) +
-    Math.min(18, x * x * 0.00045) +
-    outward * 11
-  );
-}
 const obj = new T.Object3D();
 export function instances(scene, g, mat, n, shadow = false) {
   const mesh = new T.InstancedMesh(g, mat, n);
@@ -193,8 +165,10 @@ export function landscape(scene) {
   float lane=abs(uv.x-4.*sin((uv.y-90.)/34.)-8.*sin((uv.y-85.)/97.));
   float path=min(lane,abs(uv.y+109.+11.*sin(uv.x*.025))*1.42);
   float tracks=abs(lane-1.58);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.434,.211),smoothstep(740.,1000.,uv.x));
   vec3 dirt=vec3(.39,.262,.15)*(.73+.36*large+.16*smoothstep(.18,.58,tracks+t.g*.18)+.026*sin(lane*32.+t.r));
-  diffuseColor.rgb=mix(diffuseColor.rgb,dirt,1.-smoothstep(3.7,5.9,path+t.r*.76+large));
+  float scorched=1.-step(.04,diffuseColor.b);
+  diffuseColor.rgb=mix(diffuseColor.rgb,dirt,(1.-scorched)*(1.-smoothstep(3.7,5.9,path+t.r*.76+large)));
   diffuseColor.rgb*=.21+.39*t.r+.41*t.g+.42*fine+.36*large;
   `,
       );
@@ -202,6 +176,25 @@ export function landscape(scene) {
   const terrain = new T.Mesh(g, mat);
   terrain.receiveShadow = true;
   scene.add(terrain);
+  const ocean = new T.Mesh(
+    new T.PlaneGeometry(3800, 6800),
+    new T.MeshPhongMaterial({
+      color: 0x21576d,
+      shininess: 85,
+      specular: 0x80969a,
+    }),
+  );
+  ocean.position.set(3000, -1, 0);
+  ocean.rotation.x = -Math.PI / 2;
+  scene.add(ocean);
+  const channel = new T.PlaneGeometry(46, 6000, 1, 900);
+  channel.rotateX(-Math.PI / 2);
+  const pts = channel.attributes.position;
+  for (let i = 0; i < pts.count; i++)
+    pts.setX(i, pts.getX(i) + river(pts.getZ(i)));
+  let water = new T.Mesh(channel, ocean.material);
+  water.position.y = -1.5;
+  scene.add(water);
   const sun = new T.DirectionalLight(0xffdfaa, 3.15);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
@@ -217,7 +210,39 @@ export function landscape(scene) {
   sun.shadow.normalBias = 0.06;
   scene.add(sun, sun.target, new T.HemisphereLight(0xe2efff, 0xc0a48a, 1.72));
   scene.fog = new T.FogExp2(0xd5c9b3, 0.00255);
-  return { terrain, sun, dome };
+  // Update local vertices rather than rebuilding the battlefield on every impact.
+  const chunks = new Map(),
+    baseY = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) {
+    const key = Math.floor(p.getX(i) / 32) + 256 * Math.floor(p.getZ(i) / 32);
+    if (!chunks.has(key)) chunks.set(key, []);
+    chunks.get(key).push(i);
+    baseY[i] = p.getY(i);
+  }
+  function crater({ x, z, r }) {
+    const radius = r * 0.52;
+    if (x > shore(z) - 32 || Math.abs(x - river(z)) < 25) return;
+    let dirty = false;
+    for (let a = Math.floor(x / 32) - 1; a <= Math.floor(x / 32) + 1; a++)
+      for (let j = Math.floor(z / 32) - 1; j <= Math.floor(z / 32) + 1; j++) {
+        const list = chunks.get(a + 256 * j);
+        if (!list) continue;
+        for (let i of list) {
+          let d = Math.hypot(p.getX(i) - x, p.getZ(i) - z) / radius;
+          if (d >= 1) continue;
+          const depth = Math.min(1.5, r * 0.073) * (1 - d * d) ** 2;
+          p.setY(i, Math.min(p.getY(i), baseY[i] - depth));
+          const color = g.attributes.color;
+          color.setXYZ(i, 0.083, 0.053, 0.032);
+          dirty = true;
+        }
+      }
+    if (dirty) {
+      p.needsUpdate = true;
+      g.attributes.color.needsUpdate = true;
+    }
+  }
+  return { terrain, sun, dome, crater };
 }
 // Paint an alpha-tested fir branch canopy once, then cross three planes per tree.
 function needles() {
@@ -291,7 +316,8 @@ export function nature(scene, buildings) {
       buildings.some((b) => Math.abs(x - b.x) < 10 && Math.abs(z - b.z) < 10)
     )
       continue;
-    if (noise(x / 68, z / 68) < 0.38) continue;
+    if (x > 815 || Math.abs(x - river(z)) < 30 || noise(x / 68, z / 68) < 0.38)
+      continue;
     let y = height(x, z),
       h = 6 + r() * 13,
       w = h * (0.4 + r() * 0.27),

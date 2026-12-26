@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import kit from "../art/kit.glb";
 import { height, put, instances } from "./land.js";
 import { random } from "./battle.js";
-const r = random(998);
+import { floorAt } from "./terrain.js";
 export async function models() {
   const { scene } = await new GLTFLoader().parseAsync(
     kit.buffer.slice(kit.byteOffset, kit.byteOffset + kit.byteLength),
@@ -17,6 +17,11 @@ export async function models() {
     ["Kestrel", "jet"],
     ["Scout", "soldier"],
     ["Stride", "leg"],
+    ["Rook", "apc"],
+    ["Heron", "heli"],
+    ["Rotor", "rotor"],
+    ["Tempest", "ship"],
+    ["Eclipse", "bomber"],
   ]) {
     let list = [];
     scene.getObjectByName(name).traverse((o) => {
@@ -61,16 +66,62 @@ export async function models() {
 }
 export function village(scene, b) {
   const mat = new T.MeshLambertMaterial();
-  const block = instances(scene, new T.BoxGeometry(), mat, 10500, true);
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader =
+      "varying vec3 worldBrick;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nworldBrick=(instanceMatrix*vec4(position,1.)).xyz;",
+      );
+    s.fragmentShader =
+      "varying vec3 worldBrick;\n" +
+      s.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+    vec2 brick=vec2(worldBrick.x+worldBrick.z,worldBrick.y);
+    vec2 cell=floor(brick*vec2(1.1,2.1));
+    float v=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.);
+    float mortar=smoothstep(.96,1.,fract(brick.y*2.1));
+    float grit=fract(sin(dot(floor(brick*27.),vec2(27.2,34.8)))*3189.);
+    diffuseColor.rgb*=.74+v*.18+grit*.14-mortar*.14;`,
+      );
+  };
+  const block = instances(scene, new T.BoxGeometry(), mat, 18500, true);
   let n = -1;
   return () => {
-    let count = b.houses.filter((h) => h.hp <= 0).length;
+    let count = b.damage;
     if (count === n) return;
     n = count;
     block.count = 0;
     for (let v of b.houses) {
-      const { x, z, floors } = v,
+      const floors = Math.max(1, v.floors - (v.hp < v.max * 0.45 ? 1 : 0));
+      const { x, z } = v,
         y = height(x, z);
+      if (v.kind === "bridge") {
+        for (let j = -7; j <= 7; j++) {
+          if (v.hp <= 0 && Math.abs(j) < 4) continue;
+          let h = 4.55 - 0.085 * Math.max(0, Math.abs(j) - 3) ** 2;
+          put(block, x + j * 8, h, z, 8.1, 1.1, 11, 0x585954);
+          if (j % 2 === 0) put(block, x + j * 8, h - 4, z, 2, 8, 9, 0x787b7a);
+          for (let a of [-1, 1])
+            put(block, x + j * 8, h + 1, z + a * 5.5, 8, 0.98, 0.45, 0x777c7e);
+        }
+        continue;
+      }
+      if (v.kind === "wall" && v.hp > 0) {
+        for (let j = -4; j <= 4; j++)
+          if (v.hp > v.max * 0.55 || Math.abs(j) > 1)
+            put(block, x + j * 2, y + 1, z, 1.98, 2.6, 0.85, 0x8b856f);
+        continue;
+      }
+      if (v.kind === "base" && v.hp > 0) {
+        put(block, x, y + 2, z, 20, 5.4, 13, 0x626653);
+        put(block, x, y + 5, z, 12, 2, 8, 0x363e3f);
+        put(block, x, y + 12, z, 0.26, 24, 0.26, 0x494a46);
+        for (let j = -1; j <= 1; j++)
+          put(block, x + j * 6, y + 2, z + 6.55, 4, 3, 0.1, 0x222928);
+        continue;
+      }
       const tower = v.kind === "tower",
         w = tower ? 7 : 13,
         l = tower ? 7 : 11,
@@ -95,6 +146,48 @@ export function village(scene, b) {
             roll() * 5,
             roll(),
             roll(),
+          );
+        continue;
+      }
+      if (v.hp < v.max * 0.68) {
+        for (let j = -2; j <= 2; j++) {
+          const hh = h * (j === 1 ? 0.33 : j === 2 ? 0.54 : 0.91);
+          put(
+            block,
+            x + (j * w) / 5,
+            y + hh / 2 - 1,
+            z,
+            w / 5,
+            hh + 2,
+            l,
+            j === 0 ? 0x554e44 : 0x81715f,
+          );
+          put(
+            block,
+            x + (j * w) / 5,
+            y + hh,
+            z,
+            w / 5,
+            0.41,
+            l,
+            0x453830,
+            0,
+            0,
+            0.12 * j,
+          );
+        }
+        for (let j = 0; j < 9; j++)
+          put(
+            block,
+            x + Math.sin(j * 8) * w * 0.48,
+            y + 0.35,
+            z + l * 0.57,
+            1.15,
+            0.94,
+            0.95,
+            0x675f51,
+            j,
+            j,
           );
         continue;
       }
@@ -183,6 +276,52 @@ export function army(scene, b, kit) {
     a = new T.MeshLambertMaterial();
   const body = instances(scene, kit.soldier, mat, 256, true);
   const legs = instances(scene, kit.leg, mat, 512, true);
+  // Second geometry tier keeps medium-distance infantry three dimensional.
+  function part(g, col, x, y, z) {
+    const v = g.toNonIndexed().translate(x, y, z),
+      colors = [];
+    for (let i = 0; i < v.attributes.position.count; i++)
+      new T.Color(col).toArray(colors, i * 3);
+    v.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    return v;
+  }
+  const mid = instances(
+    scene,
+    mergeGeometries([
+      part(new T.CylinderGeometry(0.25, 0.21, 0.64, 6), 0x55533c, 0, 0.31, 0),
+      part(new T.SphereGeometry(0.152, 6, 4), 0x3d4534, 0, 0.721, -0.07),
+      part(new T.BoxGeometry(0.43, 0.47, 0.19), 0x353933, 0, 0.32, 0.19),
+      part(new T.BoxGeometry(0.13, 0.12, 0.73), 0x1b201e, 0.1, 0.44, -0.45),
+    ]),
+    mat,
+    1800,
+  );
+  const strides = instances(
+    scene,
+    part(new T.CylinderGeometry(0.105, 0.08, 0.88, 5), 0x34352c, 0, -0.44, 0),
+    mat,
+    3600,
+  );
+  const shadowCanvas = document.createElement("canvas");
+  shadowCanvas.width = shadowCanvas.height = 32;
+  const sc = shadowCanvas.getContext("2d"),
+    gradient = sc.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gradient.addColorStop(0, "#000a");
+  gradient.addColorStop(1, "#0000");
+  sc.fillStyle = gradient;
+  sc.fillRect(0, 0, 32, 32);
+  const groundShadows = instances(
+    scene,
+    new T.PlaneGeometry(),
+    new T.MeshBasicMaterial({
+      map: new T.CanvasTexture(shadowCanvas),
+      transparent: true,
+      depthWrite: false,
+    }),
+    2160,
+  );
+  const close = [];
+  const pos = new T.Vector3();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext("2d");
@@ -222,6 +361,11 @@ export function army(scene, b, kit) {
       o.receiveShadow = true;
       units.set(v, o);
       scene.add(o);
+      if (id === "heli") {
+        const rotor = new T.Mesh(kit.rotor, mat);
+        rotor.position.y = 4.55;
+        o.add(rotor);
+      }
       if (id === "tank") {
         const turret = new T.Mesh(kit.turret, mat);
         turret.castShadow = turret.receiveShadow = true;
@@ -230,25 +374,48 @@ export function army(scene, b, kit) {
     }
     return units.get(v);
   }
-  function soldier(x, y, z, u, i) {
+  function soldier(x, y, z, u, i, detailed) {
+    const torso = detailed ? body : mid,
+      thigh = detailed ? legs : strides;
+    put(groundShadows, x, y + 0.085, z, 1.32, 1.76, 1, null, 0, -Math.PI / 2);
     const moving = Math.hypot(u.x - u.goal.x, u.z - u.goal.z) > 2;
-    const a = moving ? Math.sin(b.time * 8 + i) * 0.47 : 0.09;
+    const duck = u.contact > b.time && i % 3 !== 0 && u.cover > 0.15;
+    const a = moving
+      ? Math.sin(b.time * (7.1 + (i % 5) * 0.32) + i) * (duck ? 0.24 : 0.47)
+      : 0.09;
     const angle = moving
       ? Math.atan2(u.x - u.goal.x, u.z - u.goal.z)
       : u.side
         ? Math.PI
         : 0;
-    const tint = u.side ? 0xe8af89 : 0xffffff;
-    const h = 0.91 - Math.abs(a) * 0.08;
-    put(body, x, y + h, z, 1, 1, 1, tint, angle, -0.077);
+    const tint = u.side
+      ? 0xe8af89
+      : u.role === "sniper"
+        ? 0x93ac80
+        : u.role === "special"
+          ? 0x98a3ab
+          : 0xffffff;
+    const h = (duck ? 0.62 : 0.91) - Math.abs(a) * 0.08;
+    put(
+      torso,
+      x,
+      y + h,
+      z,
+      1,
+      1,
+      1,
+      tint,
+      angle + ((i % 7) - 3) * 0.046,
+      duck ? -0.33 : -0.077,
+    );
     for (let side of [-1, 1])
       put(
-        legs,
+        thigh,
         x + Math.cos(angle) * side * 0.105,
         y + h,
         z - Math.sin(angle) * side * 0.105,
         1,
-        1,
+        duck ? 0.68 : 1,
         1,
         tint,
         angle,
@@ -258,7 +425,7 @@ export function army(scene, b, kit) {
   }
   const frustum = new T.Frustum(),
     vp = new T.Matrix4(),
-    bounds = new T.Sphere(new T.Vector3(), 33);
+    bounds = new T.Sphere(new T.Vector3(), 103);
   return (cam) => {
     frustum.setFromProjectionMatrix(
       vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
@@ -272,12 +439,28 @@ export function army(scene, b, kit) {
       let yaw = v.kind === "gun" ? (v.aim ?? v.angle) : v.angle;
       let dx = Math.sin(yaw),
         dz = Math.cos(yaw);
-      o.position.set(x, height(x, z) + 0.05, z);
+      o.position.set(
+        x,
+        v.kind === "ship"
+          ? -1
+          : v.alt
+            ? Math.max(-1, height(x, z)) + v.alt
+            : floorAt(x, z) + 0.05,
+        z,
+      );
       const pitch =
         (height(x - dx * 2, z - dz * 2) - height(x + dx * 2, z + dz * 2)) / 4;
       const roll = (height(x + dz, z - dx) - height(x - dz, z + dx)) / 2;
       o.rotation.set(pitch, yaw, roll + (v.hp <= 0 ? 0.22 : 0), "YXZ");
-      if (o.children.length) {
+      if (v.alt || v.kind === "ship")
+        o.rotation.set(
+          v.crashing ? -0.4 : 0,
+          yaw,
+          v.crashing ? b.time * 5 : Math.sin(b.time) * 0.026,
+          "YXZ",
+        );
+      if (v.kind === "heli") o.children[0].rotation.y = b.time * 25;
+      else if (o.children.length) {
         o.children[0].rotation.y = (v.aim ?? yaw) - yaw;
         if (v.hp <= 0) o.children[0].material = black;
       }
@@ -289,7 +472,7 @@ export function army(scene, b, kit) {
         units.delete(v);
       }
     for (let v of b.planes) {
-      const o = model(v, "jet"),
+      const o = model(v, v.kind),
         t = b.time - v.pass,
         dir = v.side ? -1 : 1;
       let x = v.x + dir * t * 87,
@@ -307,22 +490,36 @@ export function army(scene, b, kit) {
       );
       air.push({ x, z });
     }
-    body.count = legs.count = 0;
+    groundShadows.count =
+      body.count =
+      legs.count =
+      mid.count =
+      strides.count =
+      close.length =
+        0;
     let n = 0;
+    const pt = {};
     for (let u of b.units) {
       if (!u.n) continue;
       const cy = height(u.x, u.z);
       bounds.center.set(u.x, cy, u.z);
       if (!frustum.intersectsSphere(bounds)) continue;
       let distance = bounds.center.distanceTo(cam.position);
-      let near = distance < 75;
+      let near = distance < 286;
       for (let i = u.i; i < u.i + 100; i++) {
         if (b.hp[i] === 0) continue;
-        let x = u.x + b.dx[i],
-          z = u.z + b.dz[i],
-          y = distance > 750 ? cy : height(x, z);
-        if (near && body.count < 256) soldier(x, y, z, u, i);
-        else {
+        b.position(u, i, pt);
+        const { x, z } = pt,
+          y = height(x, z);
+        const d2 =
+          (x - cam.position.x) ** 2 +
+          (z - cam.position.z) ** 2 +
+          (cam.position.y - y) ** 2;
+        if (near && d2 < 185 ** 2) {
+          if (d2 < 1.8 || !frustum.containsPoint(pos.set(x, y + 1, z)))
+            continue;
+          close.push({ x, y, z, u, i, d2 });
+        } else {
           p[n] = x;
           p[n + 1] = y + 1;
           p[n + 2] = z;
@@ -331,7 +528,19 @@ export function army(scene, b, kit) {
         }
       }
     }
-    for (let m of [body, legs]) {
+    close.sort((a, b) => a.d2 - b.d2);
+    for (const { x, y, z, u, i, d2 } of close) {
+      const detailed = d2 < 52 ** 2 && body.count < 180;
+      if (detailed || mid.count < 1800) soldier(x, y, z, u, i, detailed);
+      else {
+        p[n] = x;
+        p[n + 1] = y + 1;
+        p[n + 2] = z;
+        colors[u.side].toArray(c, n);
+        n += 3;
+      }
+    }
+    for (let m of [body, legs, mid, strides, groundShadows]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }

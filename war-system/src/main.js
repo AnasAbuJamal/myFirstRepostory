@@ -1,186 +1,77 @@
 import * as T from "three";
-import { Battle, clamp, supports } from "./battle.js";
-import { landscape, nature, height, road, noise } from "./land.js";
+import { Battle, clamp, owner, supports } from "./battle.js";
+import { landscape, nature, height } from "./land.js";
 import { models, army, village } from "./army.js";
 import { Effects } from "./effects.js";
 import { Sound } from "./audio.js";
+import { tacticalMap } from "./map.js";
+import { pilot } from "./pilot.js";
+import { manage, loadSave, save } from "./campaign.js";
 const $ = (id) => document.getElementById(id),
   view = $("view"),
-  map = $("map"),
-  options = $("options");
-const cards = [...document.querySelectorAll(".cards button")];
-const sound = new Sound(),
-  params = new URLSearchParams(location.search);
-const count = [5000, 20000, 50000].includes(+params.get("troops"))
-  ? +params.get("troops")
-  : 50000;
-const b = new Battle(count),
-  scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(58, 1, 0.25, 10600);
-const pointer = new T.Vector2(0, 0);
-let paused = false,
+  options = $("options"),
+  dialog = $("action");
+const cards = [...document.querySelectorAll(".cards button")],
+  orders = [...document.querySelectorAll("#orders button")];
+const params = new URLSearchParams(location.search),
+  sound = new Sound();
+let resume = false;
+try {
+  resume = sessionStorage.getItem("ashen-load") === "yes";
+  sessionStorage.removeItem("ashen-load");
+} catch {}
+const b =
+  (resume && loadSave()) ||
+  new Battle(
+    [5000, 20000, 50000].includes(+params.get("troops"))
+      ? +params.get("troops")
+      : 50000,
+    Number(params.get("seed")) || 77,
+    [30, 35, 45, 60].includes(+params.get("duration"))
+      ? +params.get("duration")
+      : 35,
+  );
+const scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(58, 1, 0.16, 10600),
+  ray = new T.Raycaster(),
+  pointer = new T.Vector2();
+const keys = new Set(),
+  clock = (t) =>
+    [Math.floor(t / 60), Math.floor(t % 60)]
+      .map((n) => String(n).padStart(2, "0"))
+      .join(":");
+const format = (n) => Math.floor(n).toLocaleString("en-US");
+const team = (p) => ["blue", "red"][owner(p)] || "gold";
+let command = true,
   selected = -1,
+  active = 2,
+  paused = false,
   overhead = false,
   drag = null,
   noticeTime = 0,
-  rate = 1,
-  renderer;
+  renderer,
+  atlas,
+  driver,
+  terrain;
 let x = 9,
   z = 96,
   alt = 5.7,
   yaw = 0.092,
-  pitch = 0.141;
-const keys = new Set(),
-  ray = new T.Raycaster();
-const distance = (x1, z1) => Math.hypot(x - x1, z - z1);
-const team = (p) =>
-  p.control > 0.65 ? "blue" : p.control < -0.65 ? "red" : "";
-const clock = (t) =>
-  [Math.floor(t / 60), Math.floor(t % 60)]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
-const mapX = (a) => (a + 1500) * 0.16,
-  mapY = (a) => (a + 1225) * 0.16;
-let base = document.createElement("canvas");
-base.width = 480;
-base.height = 360;
-function cartography() {
-  const c = base.getContext("2d"),
-    data = c.createImageData(480, 360);
-  for (let j = 0; j < 360; j++)
-    for (let i = 0; i < 480; i++) {
-      let a = i / 0.16 - 1500,
-        f = j / 0.16 - 1225,
-        k = (j * 480 + i) * 4,
-        h = height(a, f);
-      let color =
-        12 * noise(i / 14, j / 14) +
-        h * 0.37 +
-        (Math.abs(h % 8) < 0.7 ? 21 : 0) +
-        (i % 60 === 0 || j % 60 === 0 ? 24 : 0);
-      data.data.set([41 + color, 47 + color, 40 + color, 255], k);
-    }
-  c.putImageData(data, 0, 0);
-  c.strokeStyle = "#ddcca780";
-  c.lineWidth = 2;
-  c.beginPath();
-  for (let t = -1225; t < 1080; t += 10) c.lineTo(mapX(road(t)), mapY(t));
-  c.stroke();
-  c.beginPath();
-  for (let t = -1500; t < 1500; t += 10)
-    c.lineTo(mapX(t), mapY(-109 - 11 * Math.sin(t * 0.025)));
-  c.stroke();
-}
-function drawMap() {
-  const c = map.getContext("2d");
-  c.drawImage(base, 0, 0);
-  for (let u of b.units)
-    if (u.n) {
-      c.fillStyle = u.side ? "#ff856f" : "#70dfdf";
-      c.fillRect(mapX(u.x), mapY(u.z), 4, 4);
-    }
-  for (let v of b.vehicles)
-    if (v.hp > 0) {
-      c.strokeStyle = v.side ? "#f89e80" : "#8afffa";
-      c.strokeRect(mapX(v.x), mapY(v.z), 6, 6);
-    }
-  c.save();
-  c.translate(mapX(x), mapY(z));
-  c.rotate(-yaw);
-  c.beginPath();
-  c.moveTo(0, 0);
-  c.lineTo(-62, -79);
-  c.lineTo(62, -79);
-  c.closePath();
-  c.fillStyle = "#ffffff42";
-  c.fill();
-  c.strokeStyle = "#eeeeee92";
-  c.stroke();
-  c.fillStyle = "white";
-  c.beginPath();
-  c.arc(0, 0, 6, 0, Math.PI * 2);
-  c.fill();
-  c.restore();
-  b.points.forEach((p, i) => {
-    c.save();
-    c.translate(mapX(p.x), mapY(p.z));
-    c.rotate(Math.PI / 4);
-    c.fillStyle = "#131b20";
-    c.fillRect(-12, -12, 24, 24);
-    c.strokeStyle =
-      p.control > 0.65 ? "#76e5dd" : p.control < -0.65 ? "#ff8070" : "white";
-    c.lineWidth = 3;
-    c.strokeRect(-12, -12, 24, 24);
-    c.rotate(-Math.PI / 4);
-    c.fillStyle = "#fff";
-    c.font = "bold 20px sans-serif";
-    c.textAlign = "center";
-    c.fillText("ABC"[i], 0, 7);
-    c.restore();
-  });
-  c.fillStyle = "white";
-  c.font = "18px Barlow";
-  c.fillText("N", 451, 35);
-  c.fillText("▲", 450, 18);
-}
-const markers = b.points.map((p, i) => {
-  const el = document.createElement("div"),
-    cap = document.createElement("div");
-  cap.innerHTML = "<b>" + "ABC"[i] + "</b>";
-  el.innerHTML =
-    '<div class="diamond">' + cap.innerHTML + "</div><span></span>";
+  pitch = 0.141,
+  rate = 1,
+  lastEntry = null;
+const cameraIcons = b.points.map((p, i) => {
+  const el = document.createElement("div");
+  el.innerHTML = '<b class="diamond">' + "ABCDE"[i] + "</b><span></span>";
   $("markers").append(el);
-  $("caps").append(cap);
-  return { el, cap };
+  return el;
 });
-function hud(now) {
-  $("timer").textContent = clock(Math.ceil(420 - b.time));
-  ["blue", "red"].forEach((id, i) => {
-    $(id).textContent = b.alive[i].toLocaleString("en-US");
-    $(id[0] + "score").style.width = (b.alive[i] * 200) / b.total + "%";
-  });
-  b.points.forEach((p, i) => {
-    let { el, cap } = markers[i],
-      a = new T.Vector3(p.x, height(p.x, p.z) + 12, p.z).project(cam);
-    cap.className = "diamond " + team(p);
-    el.className = "flag " + team(p);
-    el.hidden = a.z > 1 || a.z < 0 || a.y > 1 || a.y < -1;
-    el.style.display = el.hidden ? "none" : "flex";
-    el.style.left =
-      clamp(((a.x + 1) * innerWidth) / 2, 36, innerWidth - 36) + "px";
-    el.style.top =
-      clamp(
-        ((1 - a.y) * innerHeight) / 2,
-        innerHeight * 0.28 + 36,
-        innerHeight - 98,
-      ) + "px";
-    el.querySelector("span").textContent =
-      Math.round(distance(p.x, p.z)) + " m";
-  });
-  cards.forEach((el, i) => {
-    let t = b.cool[i] - b.time;
-    el.classList.toggle("active", selected === i);
-    el.disabled = t > 0;
-    el.querySelector("em").textContent = t > 0 ? Math.ceil(t) + "s" : "";
-    el.style.setProperty(
-      "--ready",
-      clamp(1 - t / supports[i].delay, 0, 1) * 100 + "%",
-    );
-  });
-  if (now > noticeTime)
-    $("notice").textContent = paused
-      ? "BATTLE PAUSED"
-      : selected >= 0
-        ? "Select a target for " + supports[selected].name.toLowerCase()
-        : "";
-  drawMap();
-}
 function notice(msg) {
   $("notice").textContent = msg;
-  noticeTime = performance.now() + 2100;
+  noticeTime = performance.now() + 2200;
 }
 function select(i) {
-  selected = i === selected || b.cool[i] > b.time ? -1 : i;
+  selected = i === selected || !b.available(i) ? -1 : i;
   document.body.classList.toggle("aim", selected >= 0);
   noticeTime = 0;
 }
@@ -190,21 +81,84 @@ function target(x, z) {
     return;
   }
   if (b.command(selected, x, z)) {
-    const name = supports[selected].name;
+    let name = supports[selected].name;
     select(-1);
-    notice(name + (name === "Armor" ? " advancing" : " inbound"));
-  } else notice("Target outside the battle area");
+    notice(name + " dispatched");
+  } else notice("Order unavailable here");
 }
-function togglePause() {
-  paused = !paused;
-  sound.pause(paused || options.open);
-  noticeTime = 0;
-  $("pauseIcon").setAttribute(
-    "d",
-    paused ? "M7 5L18 12L7 19Z" : "M8 5V19M16 5V19",
+function point(a, f, mini = false) {
+  if (selected >= 0) {
+    target(a, f);
+    return;
+  }
+  if (mini) {
+    driver.leave();
+    x = a;
+    z = f + 35;
+    yaw = 0;
+    return;
+  }
+  const p = b.closest({ x: a, z: f });
+  active = p.id;
+  if (Math.hypot(a - p.x, f - p.z) < 130) focus();
+  else {
+    x = a;
+    z = f + 68;
+    yaw = 0;
+    pitch = 0.32;
+    alt = 25;
+  }
+  $("camlabel").textContent =
+    "CAM 0" + (active + 1) + "  /  " + p.name.toUpperCase();
+}
+function focus() {
+  const p = b.points[active];
+  $("camlabel").textContent =
+    "CAM 0" + (active + 1) + "  /  " + p.name.toUpperCase();
+  if (active === 2) {
+    x = 9;
+    z = 96;
+    alt = 5.7;
+    yaw = 0.092;
+    pitch = 0.141;
+  } else {
+    x = p.x + 29;
+    z = p.z + 190;
+    alt = 58;
+    yaw = 0.15;
+    pitch = 0.35;
+  }
+  overhead = false;
+  $("mode").querySelector("span").textContent = "FIELD VIEW";
+}
+function resize() {
+  const q = $("quality").selectedIndex;
+  renderer.setPixelRatio(
+    command
+      ? Math.min(1.35, devicePixelRatio)
+      : [Math.min(devicePixelRatio, 1.5), 0.82, 0.62][q],
   );
+  renderer.setSize(view.clientWidth, view.clientHeight, false);
+  renderer.shadowMap.enabled = q !== 2;
+  cam.aspect = view.clientWidth / Math.max(1, view.clientHeight);
+  cam.updateProjectionMatrix();
+}
+function switchView(isCommand) {
+  if (isCommand && driver.unit) {
+    driver.leave();
+    focus();
+  }
+  command = isCommand;
+  drag = null;
+  keys.clear();
+  document.body.classList.toggle("command", command);
+  $("ops").classList.toggle("active", command);
+  $("field").classList.toggle("active", !command);
+  resize();
 }
 function mode() {
+  if (command) switchView(false);
+  driver.leave();
   overhead = !overhead;
   alt = overhead ? 465 : 7;
   pitch = overhead ? 1.22 : 0.195;
@@ -212,33 +166,264 @@ function mode() {
     ? "AERIAL VIEW"
     : "FIELD VIEW";
 }
+function hud(now) {
+  $("timer").textContent = clock(Math.ceil(Math.max(0, b.limit - b.time)));
+  $("phase").textContent = b.truce > b.time ? "Ceasefire" : b.phase;
+  ["blue", "red"].forEach((id, i) => {
+    $(id).textContent = format(b.alive[i]);
+    $("points" + i).textContent = format(b.score[i]) + " PTS";
+    $(id[0] + "score").style.width = (b.alive[i] * 200) / b.total + "%";
+    $(id).parentElement.title = format(b.score[i]) + " points";
+  });
+  let p = b.points[active],
+    col = team(p),
+    n = [0, 0];
+  for (const u of b.units) if (u.sector === active) n[u.side] += u.n;
+  $("stock").textContent = "Supply " + Math.floor(b.stock) + " / 100";
+  $("sectorId").textContent = "ABCDE"[active];
+  $("sectorId").style.color = $("status").style.color =
+    col === "blue"
+      ? "var(--cyan)"
+      : col === "red"
+        ? "var(--red)"
+        : "var(--gold)";
+  $("sectorName").textContent = p.name;
+  $("status").textContent = ["Friendly", "Hostile"][owner(p)] || "Contested";
+  $("numbers").innerHTML =
+    '<span class="blue">' +
+    format(n[0]) +
+    ' friendly</span><span class="red">' +
+    format(n[1]) +
+    " hostile</span>";
+  $("power").firstChild.style.width = (n[0] * 100) / (n[0] + n[1] || 1) + "%";
+  $("supply").innerHTML =
+    "<span>Ammo " +
+    Math.floor(p.ammo) +
+    "%</span><span>Fuel " +
+    Math.floor(p.fuel) +
+    "%</span><span>" +
+    (active === 0 && !b.bridgeUp
+      ? "Cut off"
+      : b.mission === active
+        ? "2× PTS"
+        : "1× PTS") +
+    "</span>";
+  for (const o of orders)
+    o.classList.toggle("active", p.order === o.textContent);
+  $("auto").classList.toggle("active", p.order === "Auto");
+  if (lastEntry !== b.log[0]) {
+    lastEntry = b.log[0];
+    $("entries").replaceChildren();
+    for (const e of b.log) {
+      let li = document.createElement("div"),
+        ts = document.createElement("time");
+      ts.textContent = clock(e.time);
+      li.className = e.type;
+      li.append(ts, e.text);
+      $("entries").append(li);
+    }
+  }
+  if (!command)
+    b.points.forEach((p, i) => {
+      const a = new T.Vector3(p.x, height(p.x, p.z) + 15, p.z).project(cam),
+        el = cameraIcons[i];
+      el.className = "flag " + team(p);
+      el.style.display =
+        a.z > 1 || a.z < 0 || Math.abs(a.y) > 0.96 || Math.abs(a.x) > 0.97
+          ? "none"
+          : "flex";
+      el.style.left = (a.x + 1) * 50 + "%";
+      el.style.top = (1 - a.y) * 50 + "%";
+      el.querySelector("span").textContent =
+        Math.round(Math.hypot(p.x - x, p.z - z)) + " m";
+    });
+  $("telemetry").textContent =
+    driver.stats ||
+    clock(Math.ceil(Math.max(0, b.limit - b.time))) +
+      "  /  " +
+      format(b.score[0]) +
+      " – " +
+      format(b.score[1]) +
+      " PTS";
+  $("reticle").hidden = !driver.unit;
+  cards.forEach((el, i) => {
+    const t = b.cool[i] - b.time;
+    el.classList.toggle("active", selected === i);
+    el.disabled = !b.available(i);
+    el.querySelector("em").textContent =
+      t > 0 ? Math.ceil(t) + "s" : supports[i].cost || "";
+    el.style.setProperty(
+      "--ready",
+      clamp(1 - t / supports[i].delay, 0, 1) * 100 + "%",
+    );
+  });
+  if (now > noticeTime)
+    $("notice").textContent = paused
+      ? "BATTLE PAUSED"
+      : selected >= 0
+        ? "Select a target · " +
+          supports[selected].name +
+          "   /   Esc to cancel"
+        : "";
+  atlas.draw({ x, z, yaw }, active, selected);
+}
+function togglePause() {
+  paused = !paused;
+  sound.pause(paused || options.open || dialog.open);
+  noticeTime = 0;
+  $("pauseIcon").setAttribute(
+    "d",
+    paused ? "M7 5L18 12L7 19Z" : "M8 5V19M16 5V19",
+  );
+}
 function panel() {
   keys.clear();
   sound.pause(true);
   $("points").textContent =
     "Vanguard " +
-    Math.floor(b.score[0]) +
+    format(b.score[0]) +
     "   /   Dominion " +
-    Math.floor(b.score[1]) +
+    format(b.score[1]) +
     " pts";
   if (b.win !== null) {
-    $("title").textContent = b.win ? "Dominion wins" : "Vanguard wins";
+    $("title").textContent = ["Vanguard wins", "Dominion wins", "Peace agreed"][
+      b.win
+    ];
     $("resume").hidden = true;
+    $("points").textContent += " · " + b.reason;
+    $("restart").textContent = "New battle";
+    if (!$("rebuild")) {
+      let btn = document.createElement("button");
+      btn.id = "rebuild";
+      btn.textContent = "Rebuild and save district";
+      btn.onclick = () => {
+        for (let h of b.houses) {
+          h.hp = h.max;
+          h.burn = 0;
+        }
+        b.damage++;
+        btn.textContent = save(b) ? "District restored" : "Storage unavailable";
+      };
+      $("points").after(btn);
+    }
   }
   options.showModal();
 }
-function resize() {
-  const quality = $("quality").selectedIndex;
-  renderer.setPixelRatio(
-    [Math.min(devicePixelRatio, 1.5), 0.82, 0.62][quality],
-  );
-  renderer.setSize(innerWidth, innerHeight, false);
-  renderer.shadowMap.enabled = quality !== 2;
-  cam.aspect = innerWidth / innerHeight;
-  cam.updateProjectionMatrix();
+function action(title, description, items) {
+  keys.clear();
+  sound.pause(true);
+  $("actionTitle").textContent = title;
+  let root = $("content");
+  root.replaceChildren();
+  const msg = document.createElement("p");
+  msg.textContent = description;
+  root.append(msg);
+  for (const [label, hint, fn] of items) {
+    const btn = document.createElement("button"),
+      small = document.createElement("span");
+    small.textContent = hint;
+    btn.append(label, small);
+    btn.onclick = fn;
+    root.append(btn);
+  }
+  if (!dialog.open) dialog.showModal();
 }
-function controls(terrain) {
-  $("scale").value = count;
+function deploy() {
+  action(
+    "Deploy to field",
+    "WASD moves or steers. Drag to aim, click to fire. E and Q change altitude. Tab returns to Command.",
+    [
+      ["foot", "Infantry", "First person"],
+      ["tank", "Bastion", "Heavy tank"],
+      ["apc", "Rook", "Armored carrier"],
+      ["heli", "Heron", "Helicopter"],
+      ["jet", "Kestrel", "Fighter jet"],
+      ["ship", "Tempest", "Frigate"],
+    ].map(([id, label, hint]) => [
+      label,
+      hint,
+      () => {
+        dialog.close();
+        select(-1);
+        switchView(false);
+        overhead = false;
+        const start = driver.enter(id, b.points[active]);
+        yaw = start.yaw;
+        pitch = start.pitch;
+        $("mode").querySelector("span").textContent = "AERIAL VIEW";
+        notice("Deployed · " + label);
+      },
+    ]),
+  );
+}
+function campaign() {
+  const p = b.points[active];
+  const op = (id) => () => {
+    const message = manage(b, p, id);
+    dialog.close();
+    notice(message);
+  };
+  const confirm = (label, id) => () =>
+    action(label + "?", "This ends the current battle.", [
+      [label, "Confirm", op(id)],
+    ]);
+  action(
+    "Campaign · " + p.name,
+    "Vanguard " +
+      format(b.score[0]) +
+      " pts  /  Dominion " +
+      format(b.score[1]) +
+      " pts. Priority sector · " +
+      b.points[b.mission].name +
+      ". Hold it at rotation to earn 18 supply. " +
+      Math.floor(b.stock) +
+      " supply available.",
+    [
+      ["Recruit replacements", "10 supply", op("reinforce")],
+      ["Repair zone and bridges", "12 supply", op("repair")],
+      ["Meridian alliance", b.pact ? "Active" : "25 supply", op("pact")],
+      ["Ceasefire", "75 s · 18 supply", op("cease")],
+      [
+        "Save battle",
+        "This browser",
+        () => {
+          notice(save(b) ? "Battle saved" : "Storage unavailable");
+          dialog.close();
+        },
+      ],
+      [
+        "Load last save",
+        "Replace session",
+        () => {
+          if (!loadSave()) {
+            notice("No saved battle");
+            dialog.close();
+            return;
+          }
+          action("Load saved battle?", "Unsaved progress will be lost.", [
+            [
+              "Load battle",
+              "Confirm",
+              () => {
+                sessionStorage.setItem("ashen-load", "yes");
+                location.reload();
+              },
+            ],
+          ]);
+        },
+      ],
+      ["Peace agreement", "End battle", confirm("Make peace", "peace")],
+      ["Surrender", "End battle", confirm("Surrender", "surrender")],
+    ],
+  );
+}
+function hit(point) {
+  ray.setFromCamera(point, cam);
+  return ray.intersectObject(terrain)[0]?.point;
+}
+function controls() {
+  $("scale").value = b.total;
+  $("duration").value = b.limit / 60;
   $("quality").value =
     params.get("quality") || (innerWidth < 800 ? "Balanced" : "High");
   if ($("quality").selectedIndex < 0) $("quality").selectedIndex = 0;
@@ -256,48 +441,70 @@ function controls(terrain) {
     );
     notice(sound.on ? "Sound on" : "Sound off");
   };
+  $("ops").onclick = () => switchView(true);
+  $("field").onclick = $("expand").onclick = () => switchView(false);
+  $("deploy").onclick = deploy;
+  $("campaign").onclick = campaign;
+  $("close").onclick = () => dialog.close();
+  $("focus").onclick = () => atlas.focus(b.points[active]);
+  $("plus").onclick = () => atlas.change(1.3);
+  $("minus").onclick = () => atlas.change(0.77);
+  $("fit").onclick = atlas.reset;
+  $("layers").onclick = () =>
+    $("layers").classList.toggle("active", atlas.toggle());
+  orders.forEach((o) => (o.onclick = () => b.order(active, o.textContent)));
+  $("auto").onclick = () => b.order(active, "Auto");
   $("mode").onclick = mode;
   $("pause").onclick = togglePause;
   $("settings").onclick = panel;
   $("resume").onclick = () => options.close();
-  options.onclose = () => sound.pause(paused);
+  options.onclose = dialog.onclose = () =>
+    sound.pause(paused || options.open || dialog.open);
   options.oncancel = (e) => {
     if (b.win !== null) e.preventDefault();
   };
   $("restart").onclick = () => {
+    for (let id of ["quality", "duration"]) params.set(id, $(id).value);
     params.set("troops", $("scale").value);
-    params.set("quality", $("quality").value);
+    params.set("seed", Math.floor(1 + Math.random() * 10000000));
     location.search = params;
   };
-  cards.forEach((el, i) => (el.onclick = () => select(i)));
+  cards.forEach((el, i) => {
+    el.onclick = () => select(i);
+    el.title = supports[i].name + " · " + supports[i].cost + " supply";
+  });
   window.addEventListener("keydown", (e) => {
-    if (options.open || e.repeat) return;
+    if (options.open || dialog.open || e.repeat) return;
     const k = e.key.toLowerCase();
     keys.add(k);
     if (k === " ") {
       e.preventDefault();
       togglePause();
     }
+    if (k === "tab") {
+      e.preventDefault();
+      switchView(!command);
+    }
     if (k === "v") mode();
     if (k === "m") $("sound").click();
     if (k === "h") {
-      if (overhead) mode();
-      x = 9;
-      z = 96;
-      yaw = 0.092;
-      alt = 5.7;
-      pitch = 0.141;
+      driver.leave();
+      active = 2;
+      focus();
+      atlas.reset();
+      $("camlabel").textContent = "CAM 03 / ASHEN PASS";
     }
     if (k === "escape") {
       if (selected >= 0) select(-1);
       else panel();
     }
-    if (["1", "2", "3"].includes(k)) select(Number(k) - 1);
+    if (/^[1-6]$/.test(k)) select(Number(k) - 1);
   });
   window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener("blur", () => keys.clear());
   window.addEventListener("resize", resize);
   view.onwheel = (e) => {
+    if (driver.unit) return;
     alt = clamp(alt * Math.exp(e.deltaY * 0.0015), 2.3, 1150);
     pitch = clamp(0.16 + alt * 0.0024, 0.16, 1.48);
   };
@@ -312,39 +519,30 @@ function controls(terrain) {
   };
   view.onpointermove = (e) => {
     pointer.set(
-      (e.clientX / innerWidth) * 2 - 1,
-      1 - (e.clientY / innerHeight) * 2,
+      (e.offsetX / view.clientWidth) * 2 - 1,
+      1 - (e.offsetY / view.clientHeight) * 2,
     );
     if (!drag) return;
     yaw = drag.yaw - (e.clientX - drag.a) * 0.004;
-    pitch = clamp(drag.pitch + (e.clientY - drag.f) * 0.004, -0.25, 1.53);
+    pitch = clamp(drag.pitch + (e.clientY - drag.f) * 0.004, -0.9, 1.53);
   };
   view.onpointercancel = () => (drag = null);
   view.onpointerup = (e) => {
     const d = drag;
     drag = null;
-    if (!d || selected < 0 || Math.hypot(d.a - e.clientX, d.f - e.clientY) > 6)
+    if (!d || Math.hypot(d.a - e.clientX, d.f - e.clientY) > 6) return;
+    if (selected < 0) {
+      if (driver.unit && !paused) driver.shoot(hit(new T.Vector2()));
       return;
-    ray.setFromCamera(
-      new T.Vector2(
-        (e.clientX / innerWidth) * 2 - 1,
-        1 - (e.clientY / innerHeight) * 2,
-      ),
-      cam,
-    );
-    let hit = ray.intersectObject(terrain)[0];
-    if (hit) target(hit.point.x, hit.point.z);
-    else notice("Select a point on the terrain");
-  };
-  map.onclick = (e) => {
-    let tx = (e.offsetX / map.clientWidth) * 3000 - 1500,
-      tz = (e.offsetY / map.clientHeight) * 2250 - 1225;
-    if (selected >= 0) target(tx, tz);
-    else {
-      x = tx;
-      z = tz + Math.min(160, alt / Math.tan(Math.max(0.16, pitch)));
-      yaw = 0;
     }
+    const pt = hit(
+      new T.Vector2(
+        (e.offsetX / view.clientWidth) * 2 - 1,
+        1 - (e.offsetY / view.clientHeight) * 2,
+      ),
+    );
+    if (pt) target(pt.x, pt.z);
+    else notice("Select a point on the terrain");
   };
 }
 async function start() {
@@ -355,14 +553,21 @@ async function start() {
     powerPreference: "high-performance",
   });
   renderer.shadowMap.type = T.PCFSoftShadowMap;
-  const { terrain, sun, dome } = landscape(scene);
+  const land = landscape(scene),
+    { sun, dome } = land;
+  terrain = land.terrain;
+  for (const scar of b.scars) if (scar.cut) land.crater(scar);
   nature(scene, b.houses);
   const fx = new Effects(scene),
     buildings = village(scene, b),
     troops = army(scene, b, kit);
-  controls(terrain);
+  fx.craters = b.scars
+    .slice(-180)
+    .map(({ x, z, r }) => ({ x, z, y: height(x, z), s: r }));
+  atlas = tacticalMap(b, $("atlas"), $("map"), point);
+  driver = pilot(b, cam, scene, notice);
+  controls();
   resize();
-  cartography();
   const ring = new T.Mesh(
     new T.RingGeometry(0.945, 1, 64),
     new T.MeshBasicMaterial({
@@ -379,20 +584,30 @@ async function start() {
   scene.add(ring);
   let last = performance.now(),
     lastHud = 0,
-    acc = 0;
+    acc = 0,
+    lastRender = -1000;
   function frame(now) {
-    let dt = clamp((now - last) / 1000, 0, 0.1);
+    let dt = clamp((now - last) / 1000, 0, 0.2);
     last = now;
-    const move = dt * (keys.has("shift") ? 4 : 1) * (16 + 0.64 * alt),
-      f = (+keys.has("w") - keys.has("s")) * move,
-      s = (+keys.has("d") - keys.has("a")) * move;
-    x = clamp(x - f * Math.sin(yaw) + s * Math.cos(yaw), -2500, 2500);
-    z = clamp(z - f * Math.cos(yaw) - s * Math.sin(yaw), -2500, 2500);
-    const delta = paused || options.open || b.win !== null ? 0 : dt * rate;
+    const delta =
+      paused || options.open || dialog.open || b.win !== null ? 0 : dt * rate;
     acc += delta;
     while (acc >= 0.05) {
       b.step(0.05);
       acc -= 0.05;
+    }
+    let vehicle = driver.move(delta, keys, yaw, pitch);
+    if (vehicle) {
+      x = vehicle.x;
+      z = vehicle.z;
+      yaw = vehicle.yaw;
+      alt = vehicle.y - height(x, z);
+    } else if (!command) {
+      const move = dt * (keys.has("shift") ? 4 : 1) * (16 + 0.64 * alt),
+        f = (+keys.has("w") - keys.has("s")) * move,
+        s = (+keys.has("d") - keys.has("a")) * move;
+      x = clamp(x - f * Math.sin(yaw) + s * Math.cos(yaw), -2500, 2500);
+      z = clamp(z - f * Math.cos(yaw) - s * Math.sin(yaw), -2500, 2500);
     }
     cam.position.set(x, height(x, z) + alt, z);
     cam.rotation.set(
@@ -404,7 +619,7 @@ async function start() {
     cam.updateMatrixWorld();
     scene.fog.density = 0.00255 / (1 + alt * 0.0042);
     ring.visible = false;
-    if (selected >= 0) {
+    if (!command && selected >= 0) {
       ray.setFromCamera(pointer, cam);
       const v = ray.ray.direction;
       if (v.y < -0.02) {
@@ -418,28 +633,32 @@ async function start() {
         }
       }
     }
-    dome.position.copy(cam.position);
-    sun.target.position.set(
-      x - 30 * Math.sin(yaw),
-      height(x, z),
-      z - 30 * Math.cos(yaw),
-    );
-    sun.position.copy(sun.target.position).add(new T.Vector3(-128, 92, -172));
-    buildings();
-    const planes = troops(cam);
-    sound.update(planes, b.vehicles, cam);
     for (let e of b.events) {
+      if (e.type === "blast" && e.cut) land.crater(e);
       fx.trigger(e, cam);
       sound.event(e, cam);
     }
     b.events.length = 0;
     fx.update(delta, b);
-    if (now - lastHud > 90 || !lastHud) {
+    if (now - lastHud > 92 || !lastHud) {
       hud(now);
       lastHud = now;
     }
-    if (b.win !== null && !options.open) panel();
-    renderer.render(scene, cam);
+    if (b.win !== null && !options.open && !dialog.open) panel();
+    if (!command || now - lastRender > 60) {
+      dome.position.copy(cam.position);
+      sun.target.position.set(
+        x - 30 * Math.sin(yaw),
+        height(x, z),
+        z - 30 * Math.cos(yaw),
+      );
+      sun.position.copy(sun.target.position).add(new T.Vector3(-128, 92, -172));
+      buildings();
+      const planes = troops(cam);
+      sound.update(planes, b.vehicles, cam);
+      renderer.render(scene, cam);
+      lastRender = now;
+    }
     $("loading")?.remove();
     requestAnimationFrame(frame);
   }

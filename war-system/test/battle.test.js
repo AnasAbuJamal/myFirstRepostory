@@ -44,11 +44,11 @@ test("jets release six bombs, direct blast wrecks armor and kills exposed troops
   const a = b.alive[0],
     before = u.n;
   assert.ok(before > 0);
-  b.blast({ ...u, r: 50, power: 500 });
+  b.blast({ ...u, r: 130, power: 500 });
   assert.equal(u.n, 0);
   assert.equal(b.alive[0], a - before);
   let n = b.alive[0];
-  b.blast({ ...u, r: 50, power: 500 });
+  b.blast({ ...u, r: 130, power: 500 });
   assert.equal(b.alive[0], n);
 });
 test("armor travels to its rally point and invalid orders consume no charges", () => {
@@ -63,9 +63,11 @@ test("armor travels to its rally point and invalid orders consume no charges", (
 });
 test("full battle reaches a locked outcome with consistent casualty totals", () => {
   let b = new Battle();
-  for (let i = 0; i < 421 && b.win === null; i++) {
+  for (let i = 0; i < b.limit + 1 && b.win === null; i++) {
     tick(b, 1);
     b.events.length = 0;
+    if (i + 1 < b.limit) assert.equal(b.win, null);
+    if (i === 1799) assert.ok(b.alive.every((n) => n > 1000));
   }
   assert.notEqual(b.win, null);
   for (let team of [0, 1]) {
@@ -82,4 +84,85 @@ test("full battle reaches a locked outcome with consistent casualty totals", () 
   tick(b, 1);
   assert.equal(b.time, t);
   assert.equal(b.command(2, 50, 90), false);
+});
+import { manage, serialize, restore } from "../src/campaign.js";
+test("formation uses independent irregular teams and disperses across all sectors", () => {
+  let b = new Battle();
+  assert.equal(b.teams.length, 5000);
+  assert.equal(new Set(b.units.map((u) => u.sector)).size, 5);
+  assert.ok(Math.max(...b.dx) - Math.min(...b.dx) > 115);
+  let x = b.dx[0] - b.dx[45];
+  tick(b, 4);
+  assert.ok(Math.abs(x - b.dx[0] + b.dx[45]) > 0.01);
+  assert.ok(
+    b.units.some((u) => u.role === "sniper") &&
+      b.units.some((u) => u.role === "special"),
+  );
+  const u = b.units[0];
+  b.order(2, "Withdraw");
+  let z = u.goal.z;
+  b.order(2, "Advance");
+  assert.ok(u.goal.z < z);
+});
+test("match settings enforce thirty minutes minimum with no early score cutoff", () => {
+  let b = new Battle(5000, 77, 1);
+  assert.equal(b.limit, 1800);
+  b.score[1] = 10000;
+  tick(b, 3);
+  assert.equal(b.win, null);
+});
+test("campaign repairs, diplomacy and supply consequences survive a local save", () => {
+  let b = new Battle(5000);
+  for (let h of b.houses) if (h.kind === "bridge") b.damageObject(h, h.hp);
+  assert.ok(!b.bridgeUp);
+  tick(b, 5);
+  assert.ok(b.points[0].ammo < b.points[1].ammo);
+  manage(b, b.points[1], "pact");
+  b.order(1, "Advance");
+  let c = restore(serialize(b));
+  assert.ok(c.pact);
+  assert.equal(c.points[1].order, "Advance");
+  assert.ok(!c.bridgeUp);
+  assert.equal(c.time, b.time);
+  manage(c, c.points[0], "repair");
+  assert.ok(c.bridgeUp);
+  manage(c, c.points[0], "cease");
+  assert.ok(!c.command(1, 120, 30));
+  manage(c, c.points[0], "peace");
+  assert.equal(c.win, 2);
+});
+test("airlift and resupply restore the selected formation", () => {
+  let b = new Battle(5000),
+    u = b.units[0],
+    p = b.points[2];
+  for (let i = 0; i < 50; i++) b.hurt(u, i, 144);
+  assert.ok(b.command(3, p.x, p.z));
+  tick(b, 10);
+  assert.ok(b.recruited >= 50);
+  p.fuel = 1;
+  assert.ok(b.command(5, p.x, p.z));
+  assert.equal(p.fuel, 100);
+});
+test("aircraft crashes reach the ground and naval support requires a live ship", () => {
+  let b = new Battle(5000),
+    heli = b.vehicles.find((v) => v.kind === "heli");
+  b.damageObject(heli, 200);
+  assert.ok(heli.crashing);
+  tick(b, 2);
+  assert.equal(heli.alt, 0);
+  assert.ok(!heli.crashing);
+  const ship = b.vehicles.find((v) => v.kind === "ship" && !v.side);
+  b.damageObject(ship, 999);
+  assert.ok(!b.command(4, 0, 0));
+});
+test("controlled damage persists and restores the combat random sequence", () => {
+  let b = new Battle(5000),
+    h = b.houses[20];
+  b.damageObject(h, 50);
+  assert.ok(h.hp > 0 && h.hp < h.max * 0.68);
+  assert.ok(b.events.some((e) => e.type === "glass"));
+  tick(b, 3);
+  let c = restore(serialize(b));
+  assert.equal(c.houses[20].hp, h.hp);
+  assert.equal(b.rng(), c.rng());
 });

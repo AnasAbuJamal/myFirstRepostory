@@ -9,41 +9,46 @@
     <title>LumenVale • Ashen Pass</title>
     <!-- styles -->
   </head>
-  <body>
-    <canvas id="view" aria-label="3D battlefield"></canvas>
-    <div class="shade"></div>
+  <body class="command">
     <header>
       <div class="brand">
-        <svg viewBox="0 0 56 58">
+        <svg viewBox="0 0 48 46" aria-hidden="true">
           <path
-            d="M2 10 28 1 54 10 54 35 28 56 2 35Z"
-            stroke="currentColor"
-            fill="none"
-            stroke-width="2"
-          />
-          <path
-            d="M7 36 22 15 32 31 38 23 50 37 41 32 32 44 22 26 16 35ZM27 13 30 8 33 13 30 18Z"
             fill="currentColor"
+            d="M2 4L22 15V24L11 18L22 32V43L3 20L14 25L2 12ZM46 4L26 15V24L37 18L26 32V43L45 20L34 25L46 12ZM24 2L29 7L24 12L19 7Z"
           />
         </svg>
         <div>
-          <small>LUMENVALE</small>
-          <h1>ASHEN PASS</h1>
+          <h1>LUMENVALE</h1>
+          <small>ASHEN PASS</small>
         </div>
       </div>
-      <div class="forces">
-        <div class="army blue">
-          <small>VANGUARD</small><strong id="blue">25,000</strong>
-          <div class="bar"><i id="bscore"></i></div>
-        </div>
-        <div class="center">
-          <span id="timer">07:00</span>
-          <div id="caps"></div>
-        </div>
-        <div class="army red">
-          <small>DOMINION</small><strong id="red">25,000</strong>
-          <div class="bar"><i id="rscore"></i></div>
-        </div>
+      <div id="tabs">
+        <button id="ops" class="active">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M2 5L9 3L15 6L22 4V19L15 21L9 18L2 20ZM9 3V18M15 6V21"
+            /></svg
+          >Command
+        </button>
+        <button id="field">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="8" />
+            <path d="M12 1V7M12 17V23M1 12H7M17 12H23" /></svg
+          >Field
+        </button>
+        <button id="deploy">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M12 2L22 8L12 14L2 8ZM2 12L12 18L22 12M2 16L12 22L22 16"
+            /></svg
+          >Deploy
+        </button>
+        <button id="campaign">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 22V3Q8 0 13 4T21 4V15Q17 17 13 15T4 15" /></svg
+          >Campaign
+        </button>
       </div>
       <nav>
         <button id="sound" title="Sound (M)" aria-label="Toggle sound">
@@ -68,57 +73,186 @@
         </button>
       </nav>
     </header>
-    <div id="markers"></div>
+    <main>
+      <section class="board">
+        <div class="forces">
+          <div class="army blue">
+            <span>VANGUARD<small id="points0"></small></span
+            ><b id="blue">25,000</b><i><u id="bscore"></u></i>
+          </div>
+          <div class="timer">
+            <b id="timer">35:00</b><small id="phase">CONTACT</small>
+          </div>
+          <div class="army red">
+            <span>DOMINION<small id="points1"></small></span
+            ><b id="red">25,000</b><i><u id="rscore"></u></i>
+          </div>
+        </div>
+        <div class="atlas">
+          <canvas
+            id="atlas"
+            aria-label="Tactical map. Select a sector or click to issue support orders."
+          ></canvas>
+          <div id="mapstamp"><i></i>TACTICAL MAP</div>
+          <div class="compass">
+            N<svg viewBox="0 0 32 30">
+              <path d="M16 2L26 28L16 22L6 28Z" fill="#e5f2f6" />
+              <path d="M16 2V22L26 28Z" fill="#819aa5" />
+            </svg>
+          </div>
+          <div id="zoom">
+            <button id="plus" title="Zoom in">+</button
+            ><button id="minus" title="Zoom out">−</button>
+            <button id="fit" title="Center map">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="6" />
+                <path d="M12 2V7M12 17V22M2 12H7M17 12H22" />
+              </svg>
+            </button>
+            <button
+              id="layers"
+              class="active"
+              title="Show or hide unit symbols"
+            >
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M12 2L22 8L12 14L2 8ZM2 12L12 18L22 12M2 16L12 22L22 16"
+                />
+              </svg>
+            </button>
+          </div>
+          <div id="legend">
+            <i class="blue"></i>Friendly<i class="red"></i>Hostile<i
+              class="gold"
+            ></i
+            >Contested
+          </div>
+        </div>
+        <section id="support">
+          <div class="section-label">Fire support <span id="stock"></span></div>
+          <div class="cards">
+            <button data-id="0">
+              <kbd>1</kbd
+              ><svg viewBox="0 0 96 44">
+                <path
+                  d="M8 39 31 29 37 19 33 16 40 10 50 18 82 5 84 3 93 2 95 7 84 11 82 10 54 23 58 29 49 30 41 32 21 37 20 40Z"
+                />
+                <circle
+                  cx="41"
+                  cy="32"
+                  r="10"
+                  stroke="#171d20"
+                  stroke-width="2"
+                />
+                <circle cx="41" cy="32" r="4" fill="#262b2c" /></svg
+              ><span>BARRAGE</span><em></em>
+            </button>
+            <button data-id="1">
+              <kbd>2</kbd
+              ><svg viewBox="0 0 96 44">
+                <path
+                  transform="rotate(23 48 22)"
+                  d="M48 0Q52 2 53 15L80 29 80 33 54 27 53 35 62 40 62 43 49 40 47 40 34 43 34 40 43 35 42 27 16 33 16 29 43 15Q44 3 48 0Z"
+                /></svg
+              ><span>AIRSTRIKE</span><em></em>
+            </button>
+            <button data-id="2">
+              <kbd>3</kbd
+              ><svg viewBox="0 0 96 44">
+                <path
+                  d="M13 25 19 20 33 19 30 14 38 10 42 10 42 7 53 7 53 9 60 9 65 14 92 14 92 17 65 17 59 20 75 23 82 29 76 29 69 38 24 38 15 30 10 30Z"
+                />
+                <path d="M20 29H73L68 35H26Z" fill="#252829" />
+                <g>
+                  <circle cx="29" cy="32" r="2" />
+                  <circle cx="37" cy="32" r="2" />
+                  <circle cx="45" cy="32" r="2" />
+                  <circle cx="53" cy="32" r="2" />
+                  <circle cx="61" cy="32" r="2" />
+                </g></svg
+              ><span>ARMOR</span><em></em>
+            </button>
+            <button data-id="3">
+              <kbd>4</kbd
+              ><svg viewBox="0 0 96 44">
+                <path
+                  d="M6 9L12 9L17 19L44 20L53 15H60V11H27V8H94V11H63V15H72Q82 15 90 28Q91 34 81 34H52L44 26L15 23L10 30H5L9 21ZM60 34H63V38H77V34H80V38H88V41H51V38H60Z"
+                /></svg
+              ><span>Airlift</span><em></em>
+            </button>
+            <button data-id="4">
+              <kbd>5</kbd
+              ><svg viewBox="0 0 96 44">
+                <path
+                  d="M5 27H23V21H31V15H38V8H41V15H45V21H51V12H55V4H58V12H64V22H72V19H84V21H75V25H93L81 37H18ZM16 40H84V42H16Z"
+                /></svg
+              ><span>Naval fire</span><em></em>
+            </button>
+            <button data-id="5">
+              <kbd>6</kbd
+              ><svg viewBox="0 0 96 44">
+                <path
+                  d="M10 13H57V32H43A8 8 0 0 0 28 32H10ZM61 17H74L86 28V33H79A8 8 0 0 0 64 33H61Z"
+                />
+                <circle cx="35" cy="35" r="6" />
+                <circle cx="71" cy="35" r="6" /></svg
+              ><span>Resupply</span><em></em>
+            </button>
+          </div>
+        </section>
+      </section>
+      <aside>
+        <div id="feed">
+          <canvas id="view" aria-label="3D battlefield"></canvas>
+          <div class="shade"></div>
+          <div id="markers"></div>
+          <div id="visor">
+            <span id="reticle">+</span>
+            <div id="telemetry"></div>
+          </div>
+          <button id="expand" title="Open field view">
+            <span><i></i> LIVE FEED</span
+            ><svg viewBox="0 0 24 24">
+              <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
+            </svg>
+          </button>
+          <div id="camlabel">CAM 03 &nbsp; / &nbsp; ASHEN PASS</div>
+        </div>
+        <section id="sector">
+          <div class="section-label">
+            Sector command
+            <button id="focus" title="Center sector on map">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+          <div id="place">
+            <b id="sectorId"></b><strong id="sectorName"></strong
+            ><span id="status"></span>
+          </div>
+          <div id="numbers"></div>
+          <div id="power"><i></i></div>
+          <div id="supply"></div>
+          <div id="orders">
+            <button>Advance</button><button>Hold</button
+            ><button>Withdraw</button>
+          </div>
+          <button id="auto">Automatic command</button>
+        </section>
+        <section id="radio">
+          <div class="section-label">
+            Operations log <span class="pulse">▂▅▃▆▂</span>
+          </div>
+          <div id="entries"></div>
+        </section>
+      </aside>
+    </main>
     <div id="notice" role="status"></div>
     <div class="mapframe glass">
-      <div class="maplabel"><b>TACTICAL MAP</b><span>3 KM</span></div>
-      <canvas
-        id="map"
-        width="480"
-        height="360"
-        aria-label="Click to relocate camera or target support"
-      ></canvas>
+      <canvas id="map" aria-label="Field map"></canvas>
     </div>
-    <section id="support">
-      <div class="section-label"><i></i> FIRE SUPPORT <i></i></div>
-      <div class="cards">
-        <button data-id="0">
-          <kbd>1</kbd
-          ><svg viewBox="0 0 96 44">
-            <path
-              d="M8 39 31 29 37 19 33 16 40 10 50 18 82 5 84 3 93 2 95 7 84 11 82 10 54 23 58 29 49 30 41 32 21 37 20 40Z"
-            />
-            <circle cx="41" cy="32" r="10" stroke="#171d20" stroke-width="2" />
-            <circle cx="41" cy="32" r="4" fill="#262b2c" /></svg
-          ><span>BARRAGE</span><em></em>
-        </button>
-        <button data-id="1">
-          <kbd>2</kbd
-          ><svg viewBox="0 0 96 44">
-            <path
-              transform="rotate(23 48 22)"
-              d="M48 0Q52 2 53 15L80 29 80 33 54 27 53 35 62 40 62 43 49 40 47 40 34 43 34 40 43 35 42 27 16 33 16 29 43 15Q44 3 48 0Z"
-            /></svg
-          ><span>AIRSTRIKE</span><em></em>
-        </button>
-        <button data-id="2">
-          <kbd>3</kbd
-          ><svg viewBox="0 0 96 44">
-            <path
-              d="M13 25 19 20 33 19 30 14 38 10 42 10 42 7 53 7 53 9 60 9 65 14 92 14 92 17 65 17 59 20 75 23 82 29 76 29 69 38 24 38 15 30 10 30Z"
-            />
-            <path d="M20 29H73L68 35H26Z" fill="#252829" />
-            <g>
-              <circle cx="29" cy="32" r="2" />
-              <circle cx="37" cy="32" r="2" />
-              <circle cx="45" cy="32" r="2" />
-              <circle cx="53" cy="32" r="2" />
-              <circle cx="61" cy="32" r="2" />
-            </g></svg
-          ><span>ARMOR</span><em></em>
-        </button>
-      </div>
-    </section>
     <div id="camera">
       <button class="glass" id="mode">
         <svg viewBox="0 0 24 24">
@@ -128,14 +262,29 @@
       </button>
       <div class="hint">DRAG TO LOOK &nbsp; · &nbsp; SCROLL TO ZOOM</div>
     </div>
+    <dialog id="action">
+      <small>LUMENVALE / ASHEN PASS</small>
+      <h2 id="actionTitle"></h2>
+      <div id="content"></div>
+      <button id="close">Return</button>
+    </dialog>
     <dialog id="options">
       <small>LUMENVALE &nbsp; / &nbsp; ASHEN PASS</small>
       <h2 id="title">Battle settings</h2>
       <p>
-        Command the Vanguard. Hold A, B and C to earn one point per second per
-        sector. Reach 400 points or lead when time runs out.
+        Hold the five sectors to score. The priority sector earns double and
+        changes every three minutes. Lead when time expires to win.
       </p>
       <div id="points"></div>
+      <div class="row">
+        <label for="duration">Minutes on restart</label
+        ><select id="duration">
+          <option>30</option>
+          <option selected>35</option>
+          <option>45</option>
+          <option>60</option>
+        </select>
+      </div>
       <div class="row">
         <label for="scale">Troops on restart</label
         ><select id="scale">
@@ -164,19 +313,19 @@
       <p>
         Move with WASD. Hold Shift for speed. Drag to look, scroll to change
         altitude or click the map to travel. V switches views. H returns to the
-        pass.
+        pass. Tab returns to Command.
       </p>
       <p>
-        Select support with 1–3, then click the ground or map. Right-click or
-        Esc cancels. Explosions damage both sides. M toggles sound. Space
-        pauses.
+        Click a sector on the command map to direct its forces. Select support
+        with 1–6, then click the ground or map. Right-click or Esc cancels.
+        Explosions damage both sides. M toggles sound. Space pauses.
       </p>
       <footer>
         <button id="restart">Restart battle</button
         ><button id="resume">Resume</button>
       </footer>
     </dialog>
-    <div id="loading">ENTERING ASHEN PASS</div>
+    <div id="loading">LINKING TO ASHEN PASS</div>
     <!-- app -->
   </body>
 </html>

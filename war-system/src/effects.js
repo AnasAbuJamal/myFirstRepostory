@@ -1,3 +1,4 @@
+import { smokeVolumes } from "./smoke.js";
 import * as T from "three";
 import { height, noise, instances, put } from "./land.js";
 import { random, clamp } from "./battle.js";
@@ -32,6 +33,7 @@ function spriteMap(smoke) {
 export class Effects {
   constructor(scene) {
     this.scene = scene;
+    this.volumes = smokeVolumes(scene);
     this.cloud = spriteMap(true);
     this.glow = spriteMap(false);
     this.sparks = [];
@@ -40,6 +42,8 @@ export class Effects {
     this.craters = [];
     this.traces = [];
     this.shake = 0;
+    this.waves = [];
+    this.ring = new T.RingGeometry(0.83, 1, 48);
     this.chunks = instances(
       scene,
       new T.BoxGeometry(),
@@ -120,6 +124,26 @@ export class Effects {
     const { x, z, type } = e,
       y = height(x, z),
       d = Math.hypot(camera.position.x - x, camera.position.z - z);
+    if (type === "glass") {
+      if (d < 260)
+        for (let j = 0; j < 32; j++)
+          this.debris.push({
+            x,
+            y: y + 3,
+            z: z + 5,
+            dx: r() * 12 - 6,
+            dy: r() * 8,
+            dz: r() * 9,
+            age: 0,
+            sz: 0.15 + r() * 0.27,
+            color: 0xc2dfe2,
+          });
+      return;
+    }
+    if (type === "smolder") {
+      if (d < 640) this.fire(x, z, 6, 2);
+      return;
+    }
     if (type === "burst") {
       if (d < 500)
         for (let i = 0; i < 3; i++) {
@@ -139,6 +163,23 @@ export class Effects {
     }
     let collapse = type === "collapse",
       s = e.r || 13;
+    if (d < 420 && this.waves.length < 22) {
+      const wave = new T.Mesh(
+        this.ring,
+        new T.MeshBasicMaterial({
+          color: 0xffce8a,
+          transparent: true,
+          opacity: 0.4,
+          depthWrite: false,
+          side: T.DoubleSide,
+          blending: T.AdditiveBlending,
+        }),
+      );
+      wave.position.set(x, y + 0.72, z);
+      wave.rotation.x = -Math.PI / 2;
+      this.scene.add(wave);
+      this.waves.push(wave);
+    }
     if (d < 180) this.shake = Math.max(this.shake, 0.62 / (1 + d / 32));
     if (d < 240) {
       this.flash.position.set(x, y + 4, z);
@@ -147,6 +188,7 @@ export class Effects {
     this.craters.push({ x, y, z, s });
     if (this.craters.length > 180) this.craters.shift();
     if (d > 950) return;
+    if (d > 22 && d < 320 && s > 10) this.volumes.add(x, y, z, s);
     const n = d > 370 ? 2 : 7;
     for (let i = 0; i < n; i++) {
       let a = (r() - 0.5) * s * 0.56,
@@ -206,6 +248,15 @@ export class Effects {
     }
   }
   update(dt, b) {
+    this.volumes.update(dt);
+    this.waves = this.waves.filter((w) => {
+      w.scale.setScalar(w.scale.x + dt * 45);
+      w.material.opacity -= dt * 0.68;
+      if (w.material.opacity > 0) return true;
+      this.scene.remove(w);
+      w.material.dispose();
+      return false;
+    });
     this.shake *= Math.exp(-dt * 4);
     this.flash.intensity *= Math.exp(-dt * 6);
     this.smoke = this.smoke.filter((p) => {
@@ -304,7 +355,7 @@ export class Effects {
         height(s.x, s.z) * t +
         (bomb
           ? 65 * (1 - t * t)
-          : 2 * (1 - t) + (s.end - s.start) ** 2 * 13 * t * (1 - t));
+          : (s.alt || 2) * (1 - t) + (s.end - s.start) ** 2 * 13 * t * (1 - t));
       put(
         bullets,
         x,
