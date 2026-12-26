@@ -429,7 +429,9 @@ export function tacticalMap(b, el, mini, onPoint) {
         ((z - miniZ + 6000) * h) / 12000,
       ];
       for (const u of b.units)
-        if (u.n) circle(c, ...pt(u.x, u.z), 1.26, colors[u.side]);
+        if (u.n && !u.side) circle(c, ...pt(u.x, u.z), 1.26, cyan);
+      for (const q of Object.values(b.intel[0]))
+        circle(c, ...pt(q.x, q.z), 2, red);
       for (const p of b.points)
         circle(c, ...pt(p.x, p.z), 4, colors[owner(p)] || gold);
       circle(c, ...pt(cam.x, cam.z), 4, "white");
@@ -535,7 +537,7 @@ export function tacticalMap(b, el, mini, onPoint) {
       }
     const pt = {};
     for (let u of b.units) {
-      if (!u.n) continue;
+      if (!u.n || u.side) continue;
       let [a, f] = coord(u.x, u.z);
       if (a < -60 || a > w + 60 || f < -60 || f > h + 60) continue;
       const detail = zoom >= 4;
@@ -574,20 +576,26 @@ export function tacticalMap(b, el, mini, onPoint) {
         marker(c, a, f, k, colors[o.side], factor);
       };
       for (const v of b.vehicles)
-        if (v.hp > 0 && v.kind !== "ambulance")
+        if (
+          !v.parked &&
+          !v.side &&
+          v.hp > 0 &&
+          !["ambulance", "truck"].includes(v.kind)
+        )
           draw(v, v.kind === "apc" ? "tank" : v.kind);
       for (const u of b.units)
-        if (u.n && u.i % 1300 === 0) draw(u, "infantry", 0.9);
+        if (!u.side && u.n && u.i % 1300 === 0) draw(u, "infantry", 0.9);
       for (const v of b.planes)
-        draw(
-          {
-            x: v.x + (b.time - v.pass) * (v.side ? -87 : 87),
-            z: v.z + (b.time - v.pass) * (v.side ? -19 : 19),
-            side: v.side,
-          },
-          "plane",
-          1.22,
-        );
+        if (Math.abs(b.time - v.pass) < 11)
+          draw(
+            {
+              x: v.x + (b.time - v.pass) * (v.side ? -87 : 87),
+              z: v.z + (b.time - v.pass) * (v.side ? -19 : 19),
+              side: v.side,
+            },
+            "plane",
+            1.22,
+          );
       for (const [i, base] of b.bases.entries()) {
         const [a, f] = coord(base.x, base.z);
         if (f < 13 || f > h - 53) continue;
@@ -606,7 +614,7 @@ export function tacticalMap(b, el, mini, onPoint) {
         c.fillRect(a - 6, f - 2, 12, 4);
         c.fillRect(a - 2, f - 6, 4, 12);
         const truck = b.vehicles[hs.truck];
-        if (truck.hp && zoom > 2)
+        if (!hs.side && truck.hp && zoom > 2)
           circle(c, ...coord(truck.x, truck.z), 3, "white");
       }
     for (let h of b.houses)
@@ -622,6 +630,87 @@ export function tacticalMap(b, el, mini, onPoint) {
           4,
         );
       }
+    if (show) {
+      c.save();
+      for (const q of Object.values(b.intel[0])) {
+        const age = b.time - q.time,
+          [a, f] = coord(q.x, q.z);
+        if (a < 0 || a > w || f < 0 || f > h) continue;
+        c.globalAlpha = Math.max(0.18, 1 - age / 40);
+        c.strokeStyle = red;
+        c.lineWidth = 1.25;
+        c.setLineDash(age > 9 ? [3, 4] : []);
+        c.beginPath();
+        c.arc(a, f, Math.min(48, 5 + age * 0.32 * zoom), 0, Math.PI * 2);
+        c.stroke();
+        if (age < 10) circle(c, a, f, 2.4, red);
+        if (zoom > 3) {
+          c.font = "bold 10px monospace";
+          c.fillStyle = red;
+          c.fillText(
+            q.kind.toUpperCase() + " " + Math.round(age) + "s",
+            a,
+            f - 13,
+          );
+        }
+      }
+      c.restore();
+      for (const v of b.vehicles) {
+        if (v.side || v.parked || !v.hp) continue;
+        const truck = v.kind === "truck";
+        if (!truck && v.airlift === undefined) continue;
+        const a = coord(v.x, v.z),
+          end = coord(v.goal.x, v.goal.z);
+        const color = truck ? "#81edac" : cyan;
+        path(
+          c,
+          [a, ...(v.bridge ? [coord(v.bridge.x, v.bridge.z)] : []), end],
+          color + "a1",
+          1.5,
+          [4, 4],
+        );
+        c.fillStyle = ink;
+        c.fillRect(a[0] - 9, a[1] - 7, 18, 14);
+        c.strokeStyle = color;
+        c.strokeRect(a[0] - 9, a[1] - 7, 18, 14);
+        c.fillStyle = color;
+        c.font = "bold 11px monospace";
+        c.textAlign = "center";
+        c.fillText(truck ? "S" : "H", a[0], a[1] + 4);
+      }
+      for (const q of b.caches)
+        if (!q.side) {
+          const [a, f] = coord(q.x, q.z);
+          c.fillStyle = "#81edac";
+          c.fillRect(a - 4, f - 4, 8, 8);
+        }
+    }
+    for (const post of Object.values(b.forward)) {
+      const [a, f] = coord(post.x, post.z);
+      const col = post.contested ? red : post.secured ? cyan : gold;
+      const label =
+        "POST " +
+        "ABCDE"[post.id] +
+        "  " +
+        (post.contested
+          ? "CONTESTED"
+          : post.secured
+            ? post.supplied
+              ? "SUPPLIED"
+              : "ISOLATED"
+            : Math.floor(post.progress) + "%");
+      c.font = "bold 11px monospace";
+      c.textAlign = "center";
+      c.fillStyle = ink;
+      c.fillRect(a - 67, f + 12, 134, 22);
+      c.fillStyle = col;
+      c.fillText(label, a, f + 27);
+      c.beginPath();
+      c.arc(a, f, Math.max(11, s * 230), 0, 2 * Math.PI);
+      c.strokeStyle = col;
+      c.lineWidth = 1.5;
+      c.stroke();
+    }
     for (let scar of b.scars.slice(-45))
       circle(
         c,

@@ -1000,8 +1000,15 @@ export class Battle {
         continue;
       let p = this.closest(v);
       if (second) {
-        if (!v.alt && dist(v, p) < 155)
-          p.pressure[v.side] += v.kind === "tank" ? 84 : 45;
+        // Armor can support infantry on a post but cannot occupy the district by itself.
+        if (["tank", "apc"].includes(v.kind)) {
+          const post = p.posts.find((q) => dist(v, q) < 135);
+          if (post && post.pressure[v.side] > 0) {
+            const strength = v.kind === "tank" ? 14 : 8;
+            post.pressure[v.side] += strength;
+            p.pressure[v.side] += strength;
+          }
+        }
         if (v.alt && !peace) {
           const threat = this.nearest(v, 185);
           if (
@@ -1103,13 +1110,12 @@ export class Battle {
     }
     if (second && !peace)
       for (let p of this.points) {
-        const old = owner(p),
-          net = p.pressure[0] - p.pressure[1];
-        p.control = clamp(
-          p.control + clamp(net / (this.total * 0.61), -0.024, 0.024),
-          -1,
-          1,
-        );
+        const old = owner(p);
+        const friendly = p.posts.filter((q) => owner(q) === 0).length;
+        const hostile = p.posts.filter((q) => owner(q) === 1).length;
+        const target =
+          friendly >= 3 ? 1 : hostile >= 3 ? -1 : (friendly - hostile) * 0.2;
+        p.control += clamp(target - p.control, -0.024, 0.024);
         let side = owner(p);
         if (old !== side && side === 0) {
           xp(this, 15);

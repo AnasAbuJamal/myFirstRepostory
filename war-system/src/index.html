@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
     />
-    <title>LumenVale • Open Frontier</title>
+    <title>LumenVale • Shifting Lines</title>
     <!-- styles -->
   </head>
   <body class="command">
@@ -130,7 +130,7 @@
             </button>
           </div>
           <div id="legend">
-            <i class="blue"></i>Friendly<i class="red"></i>Hostile<i
+            <i class="blue"></i>Friendly<i class="red"></i>Last seen<i
               class="gold"
             ></i
             >Contested
@@ -260,8 +260,12 @@
             ><span id="status"></span>
           </div>
           <div id="numbers"></div>
-          <div id="power"><i></i></div>
+          <div id="power" title="Territorial control"><i></i></div>
           <div id="supply"></div>
+          <button id="brief" title="Open field report and track supplies">
+            <span id="situation">Quiet</span
+            ><span id="logistics">Connected</span><b>REPORT ›</b>
+          </button>
           <select aria-label="Chain of command" id="chain"></select>
           <div id="rank"></div>
           <div class="extra">
@@ -309,11 +313,20 @@
       <small>LUMENVALE &nbsp; / &nbsp; ASHEN PASS</small>
       <h2 id="title">Battle settings</h2>
       <p>
-        Hold the five sectors to score. The priority sector earns double and
-        changes every three minutes. Open-ended battles run until peace or
-        surrender. Lead on points to win a timed battle.
+        Hold three of five posts to take a sector. The priority sector earns
+        double and follows fighting and contested ground. Open-ended battles run
+        until peace or surrender. Lead on points to win a timed battle.
       </p>
       <div id="points"></div>
+      <div class="row">
+        <label for="volume"
+          >Battle volume　<span id="volumeText">68%</span></label
+        ><input type="range" min="0" max="100" value="68" id="volume" />
+      </div>
+      <div class="row">
+        <label for="radioAudio">Radio voices</label
+        ><input type="checkbox" checked id="radioAudio" />
+      </div>
       <div class="row">
         <label for="duration">Duration on restart</label
         ><select id="duration">
@@ -366,10 +379,12 @@
         Command. Return to position resumes your soldier.
       </p>
       <p>
-        U toggles travel. Cross water and obstacles without fighting. Hold Shift
-        for speed or press G for auto-run. Shift-click the map to travel
-        anywhere. March to sets a destination for the selected formation.
-        Advance extends it by 500 m.
+        Red rings show sightings for 36 seconds. S marks trucks and H marks
+        airlifts. Open REPORT to follow supplies or locate a contact. U toggles
+        travel. Cross water and obstacles without fighting. Hold Shift for speed
+        or press G for auto-run. Shift-click the map to travel anywhere. March
+        to sets a destination for the selected formation. Advance extends it by
+        500 m.
       </p>
       <p>
         In Field, move with WASD. Hold Shift for speed. Drag to look, scroll to

@@ -1372,3 +1372,69 @@ body.travel #healthBox {
     font-size: 12px;
   }
 }
+
+#brief {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  background: #12272e;
+  padding: 7px 9px;
+  border: 1px solid #29434a;
+  border-radius: 3px;
+  color: #ccdfe5;
+  margin: 9px 0 0;
+  font: 12px Barlow;
+}
+#brief span:first-child {
+  color: #e4d7b6;
+}
+#brief b {
+  font: 600 11px Barlow;
+  color: var(--cyan);
+  letter-spacing: 1px;
+}
+#brief #logistics {
+  color: #86d5a7;
+}
+#brief.alert #logistics {
+  color: var(--gold);
+}
+#brief:hover {
+  border-color: var(--cyan);
+}
+#volume,
+#radioAudio {
+  accent-color: var(--cyan);
+}
+#volumeText {
+  color: var(--cyan);
+}
+#numbers {
+  margin-top: 10px;
+}
+#power {
+  margin-bottom: 9px;
+}
+#numbers .red {
+  letter-spacing: 0.3px;
+}
+.timer #phase {
+  font-size: 10px;
+  letter-spacing: 0.65px;
+}
+#content p {
+  white-space: pre-line;
+}
+@media (max-height: 790px) {
+  #brief {
+    padding: 4px 6px;
+    margin-top: 5px;
+  }
+  #sector {
+    padding-top: 9px;
+  }
+  #chain {
+    margin-top: 6px;
+  }
+}

@@ -1,3 +1,4 @@
+import { transportLabel, link, canReach } from "./logistics.js";
 import { ranks, scopes, thresholds, signal } from "./command.js";
 import { history as warHistory, publish, applyWorld } from "./world.js";
 import * as T from "three";
@@ -98,7 +99,18 @@ function target(x, z) {
     let name = supports[selected].name;
     select(-1);
     notice(name + " dispatched");
-  } else notice("Order unavailable here");
+  } else {
+    const p = b.closest({ x, z });
+    notice(
+      selected === 5 && p.transport >= 0
+        ? "Truck already assigned · See the field report"
+        : (selected === 2 || selected === 5) && !canReach(b.bases[0], { x, z })
+          ? "No road across the sea · Use airlift"
+          : selected === 5 && link(b, p, 0) !== "Connected"
+            ? link(b, p, 0) + " · Repair via Campaign"
+            : "Order unavailable here",
+    );
+  }
 }
 function point(a, f, mini = false, jump = false) {
   if (!Number.isFinite(a + f)) return;
@@ -274,9 +286,23 @@ function hud(now) {
     '<span class="blue">' +
     format(n[0]) +
     ' friendly</span><span class="red">' +
-    format(n[1]) +
-    " hostile</span>";
-  $("power").firstChild.style.width = (n[0] * 100) / (n[0] + n[1] || 1) + "%";
+    p.contacts +
+    (p.contacts === 1 ? " report" : " reports") +
+    "</span>";
+  $("logistics").textContent = transportLabel(b, p);
+  $("situation").textContent =
+    p.activity >= 40
+      ? "Heavy contact"
+      : p.activity > 6
+        ? "Fighting"
+        : p.contacts
+          ? "Monitoring"
+          : "Quiet";
+  $("brief").classList.toggle(
+    "alert",
+    p.ammo < 25 || p.fuel < 25 || link(b, p, 0) !== "Connected",
+  );
+  $("power").firstChild.style.width = 50 + p.control * 50 + "%";
   $("supply").innerHTML =
     "<span>Ammo " +
     Math.floor(p.ammo) +
@@ -731,7 +757,7 @@ function campaign() {
       format(b.score[1]) +
       " pts. Priority sector · " +
       b.points[b.mission].name +
-      ". Hold it at rotation to earn 18 supply. " +
+      ". Hold it for three minutes to earn 18 supply. " +
       Math.floor(b.stock) +
       " supply available.",
     [
@@ -791,6 +817,101 @@ function hit(point) {
   ray.setFromCamera(point, cam);
   return ray.intersectObject(terrain, true)[0]?.point;
 }
+function brief() {
+  const p = b.points[active],
+    f = b.forward[active];
+  const intel = Object.values(b.intel[0]).filter((c) => c.sector === active);
+  const recent = intel.filter((c) => b.time - c.time < 10);
+  const troops = b.units.filter((u) => !u.side && u.n && u.sector === active);
+  const moving = troops.filter(
+    (u) => Math.hypot(u.goal.x - u.x, u.goal.z - u.z) > 4,
+  ).length;
+  const contact = troops.filter((u) => u.contact > b.time).length;
+  const out = troops.filter((u) => u.ammo < 15).length;
+  const truck = b.vehicles[p.transport];
+  const trucks = transportLabel(b, p);
+  const where = truck?.hp ? truck : p;
+  const text = [
+    intel.length
+      ? recent.length +
+        " recent sightings and " +
+        (intel.length - recent.length) +
+        " aging reports. Rings fade after 36 seconds."
+      : "No recent sightings. Unobserved ground may still be occupied.",
+    moving +
+      " companies moving, " +
+      contact +
+      " in contact and " +
+      out +
+      " low on ammunition.",
+    "Supply route — " +
+      link(b, p, 0) +
+      ". " +
+      p.arrivals +
+      " deliveries received. " +
+      b.dispatch[0].armor +
+      " reserve vehicles at HQ.",
+    f
+      ? "Outpost " +
+        "ABCDE"[active] +
+        " is " +
+        (f.contested
+          ? "contested"
+          : f.secured
+            ? "occupied"
+            : Math.floor(f.progress) + "% established") +
+        ". " +
+        (f.supplied
+          ? "Supply available."
+          : "Airlift or deliver supplies to score.")
+      : "March at least 720 m away from the sector to establish a forward post on land. A supplied, occupied post earns one point every five seconds.",
+  ].join("\n\n");
+  const close = () => dialog.close();
+  const items = [
+    [
+      truck?.hp ? "Locate supply truck" : "Locate sector",
+      trucks,
+      () => {
+        close();
+        atlas.focus(where);
+        x = where.x;
+        z = where.z + 37;
+        alt = 16;
+        pitch = 0.42;
+        yaw = 0;
+        $("camlabel").textContent = truck?.hp ? "SUPPLY ROUTE" : p.name;
+      },
+    ],
+    [
+      f ? "View forward post" : "View sector",
+      f ? f.near + " present" : p.name,
+      () => {
+        close();
+        atlas.focus(f || p);
+      },
+    ],
+  ];
+  if (intel.length)
+    items.push([
+      "View latest contact",
+      recent.length ? "Updated" : "Last known",
+      () => {
+        close();
+        atlas.focus(intel.sort((a, c) => c.time - a.time)[0]);
+      },
+    ]);
+  if (!truck && b.available(5) && link(b, p, 0) === "Connected")
+    items.push([
+      "Request delivery",
+      "Choose a point",
+      () => {
+        close();
+        select(-1);
+        select(5);
+      },
+    ]);
+  action(p.name + " · Field report", text, items);
+}
 function controls() {
   $("scale").value = b.total;
   $("duration").value = b.endless ? "open" : b.limit / 60;
@@ -799,9 +920,22 @@ function controls() {
   if ($("quality").selectedIndex < 0) $("quality").selectedIndex = 0;
   $("quality").onchange = resize;
   $("rate").onchange = () => (rate = +$("rate").value);
+  $("brief").onclick = brief;
+  $("volume").oninput = () => {
+    sound.level = +$("volume").value / 100;
+    $("volumeText").textContent = $("volume").value + "%";
+  };
+  $("radioAudio").onchange = () => {
+    sound.radio = $("radioAudio").checked;
+  };
   $("sound").onclick = async () => {
-    await sound.toggle();
-    sound.pause(paused);
+    try {
+      await sound.toggle();
+    } catch {
+      notice("Enable browser audio to hear the battle");
+      return;
+    }
+    sound.pause(paused || options.open || dialog.open);
     $("sound").classList.toggle("active", sound.on);
     $("waves").setAttribute(
       "d",
@@ -810,7 +944,18 @@ function controls() {
         : "M16 9L22 15M22 9L16 15",
     );
     notice(sound.on ? "Sound on" : "Sound off");
+    sound.ready?.then(() => {
+      if (sound.error) notice("Audio samples unavailable · reduced sound");
+    });
   };
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!sound.ctx && !e.target.closest("#sound,#settings,#options,#action"))
+        $("sound").click();
+    },
+    true,
+  );
   $("ops").onclick = () => switchView(true);
   $("field").onclick = $("expand").onclick = () => switchView(false);
   $("deploy").onclick = () => deploy();
@@ -920,6 +1065,9 @@ function controls() {
   });
   window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener("blur", clearTrigger);
+  document.addEventListener("visibilitychange", () =>
+    sound.pause(document.hidden || paused || options.open || dialog.open),
+  );
   document.addEventListener("pointerlockchange", () => {
     if (driver.unit && !document.pointerLockElement) switchView(true);
   });
@@ -1107,7 +1255,7 @@ async function start() {
     for (let e of b.events) {
       if (e.type === "blast" && e.cut) land.crater(e);
       fx.trigger(e, cam);
-      sound.event(e, cam);
+      sound.event(e, cam, b);
     }
     b.events.length = 0;
     fx.update(delta, b);
