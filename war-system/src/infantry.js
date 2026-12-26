@@ -1,3 +1,4 @@
+import { note } from "./operations.js";
 import { injure, signal, range } from "./command.js";
 import { obstacle, sight, ducking } from "./city.js";
 import { surface, soldierFloor, clamp } from "./terrain.js";
@@ -170,6 +171,8 @@ export function localAI(b) {
     };
     if (!sight(b, a, target)) continue;
     s.cool = t + 2.4;
+    s.u.ammo = Math.max(0, s.u.ammo - 0.16);
+    note(b, 0, s.u, a);
     p.shock = Math.min(1, (p.shock || 0) + 0.34);
     signal(b, "down", "Squad  /  Incoming! Get down!", p, false);
     b.emit("whiz", { x: p.x + (s.x > p.x ? 1 : -1), z: p.z });

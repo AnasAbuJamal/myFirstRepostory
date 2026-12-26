@@ -81,9 +81,6 @@ export class Effects {
     );
     this.flash = new T.PointLight(0xff8c33, 0, 40);
     scene.add(this.flash);
-    this.fire(-58, -77, 13, 24);
-    this.fire(85, -146, 24, 28);
-    this.fire(-191, -317, 32, 32);
   }
   puff(x, y, z, size, color, duration, vx, vy, glow = false, age = 0) {
     let o;

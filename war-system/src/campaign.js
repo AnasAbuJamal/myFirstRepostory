@@ -1,3 +1,5 @@
+import { initLogistics } from "./logistics.js";
+import { initialize } from "./operations.js";
 // Snapshots are local to this browser. The same seed and roster rebuild terrain and spatial indices.
 import { Battle, random } from "./battle.js";
 const key = "lv.ashen.4";
@@ -43,6 +45,8 @@ export function restore(data) {
   for (let i = 0; i < buildings.length; i++)
     Object.assign(buildings[i], rest.houses[i]);
   Object.assign(b, rest, { houses: buildings, events: [] });
+  initialize(b);
+  initLogistics(b);
   b.hp.set(hp);
   b.inCare.set(care);
   b.grid.clear();

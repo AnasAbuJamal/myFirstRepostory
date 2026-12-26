@@ -1,3 +1,4 @@
+import { replenish } from "./logistics.js";
 import { clamp } from "./terrain.js";
 export const ranks = [
   "Private",
@@ -177,15 +178,14 @@ export function commandTick(b, u) {
     bn = div.battalions[u.bn],
     fighting = u.contact > t;
   const disrupted = [b.armies[u.side], div, bn, u].some((g) => g.disrupted > t);
-  const supplied = u.side || p.ammo > 9;
+  const supplied = replenish(b, u, fighting) || u.ammo > 20;
   u.fatigue = clamp(
     u.fatigue + (fighting ? 0.38 : range(u, u.goal) > 4 ? 0.08 : -0.52),
     0,
     100,
   );
   u.fear = clamp(u.fear - (fighting ? 0.6 : 2), 0, 100);
-  if (supplied && (!fighting || t % 5 < 1))
-    u.ammo = Math.min(100, u.ammo + (fighting ? 2 : 4));
+
   u.morale = clamp(
     u.morale +
       (disrupted ? -0.7 : !supplied ? -0.19 : fighting ? -0.026 : 0.38) -
@@ -215,6 +215,7 @@ export function commandTick(b, u) {
   }
   if (
     (u.morale < 27 || u.fear > 73 || u.fatigue > 88 || u.ammo < 4) &&
+    fighting &&
     u.retreat < t
   ) {
     u.retreat = t + 65;

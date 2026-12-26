@@ -3,7 +3,7 @@ import fs from "node:fs";
 const read = (p) => fs.readFileSync(p, "utf8");
 const { outputFiles } = await build({
   entryPoints: ["src/main.js"],
-  loader: { ".glb": "binary" },
+  loader: { ".glb": "binary", ".mp3": "binary" },
   write: false,
   bundle: true,
   minify: true,

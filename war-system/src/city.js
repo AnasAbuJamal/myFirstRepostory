@@ -137,6 +137,12 @@ export function sight(b, a, c) {
   if (screen(b, a, dir, m) < m) return false;
   if (b.player)
     for (const v of b.vehicles) {
+      if (
+        v.parked ||
+        Math.hypot(v.x - a.x, v.z - a.z) < 2.6 ||
+        Math.hypot(v.x - c.x, v.z - c.z) < 2.6
+      )
+        continue;
       if (Math.abs(v.x - a.x) > m + 5 || Math.abs(v.z - a.z) > m + 5) continue;
       if (
         box(a, dir, m, v.x, surface(b, v.x, v.z) + v.alt, v.z, 1.65, 2.4, 2.2) <
@@ -154,6 +160,7 @@ export function trace(b, a, d, range = 320) {
     hit = null,
     pt = {};
   for (const v of b.vehicles) {
+    if (v.parked) continue;
     if (Math.abs(v.x - a.x) > m + 5 || Math.abs(v.z - a.z) > m + 5) continue;
     let t = box(
       a,

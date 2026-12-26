@@ -13,6 +13,7 @@ export async function models() {
   const models = {};
   for (let [name, id] of [
     ["Bastion", "tank"],
+    ["Wayfarer", "truck"],
     ["Hammer", "gun"],
     ["Kestrel", "jet"],
     ["Scout", "soldier"],
@@ -566,7 +567,9 @@ export function army(scene, b, kit) {
     const air = [];
     for (let v of b.vehicles) {
       const o = model(v, v.kind);
-      o.visible = Math.hypot(v.x - cam.position.x, v.z - cam.position.z) < 1100;
+      o.visible =
+        !v.parked &&
+        Math.hypot(v.x - cam.position.x, v.z - cam.position.z) < 1100;
       if (!o.visible) continue;
       const { x, z } = v;
       let yaw = v.kind === "gun" ? (v.aim ?? v.angle) : v.angle;
@@ -610,9 +613,11 @@ export function army(scene, b, kit) {
         dir = v.side ? -1 : 1;
       let x = v.x + dir * t * 87,
         z = v.z + dir * t * 19;
+      o.visible = t >= -11 && v.hp > 0;
+      if (!o.visible) continue;
       o.position.set(
         x,
-        height(v.x, v.z) + 65 + Math.max(0, Math.abs(t) - 1.7) * 12,
+        height(x, z) + 65 + Math.max(0, Math.abs(t) - 1.7) * 12,
         z,
       );
       o.rotation.set(
@@ -621,7 +626,7 @@ export function army(scene, b, kit) {
         0.21 * Math.sin(t),
         "YXZ",
       );
-      air.push({ x, z });
+      air.push({ x, z, y: o.position.y, source: v });
     }
     tags.instanceMatrix.needsUpdate = true;
     tags.count = aidTags.count = 0;

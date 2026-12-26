@@ -69,7 +69,11 @@ export function pilot(b, cam, scene, notice) {
     return (
       obstacle(b, x, z) ||
       b.vehicles.some(
-        (v) => !v.alt && Math.abs(x - v.x) < 1.96 && Math.abs(z - v.z) < 2.6,
+        (v) =>
+          !v.parked &&
+          !v.alt &&
+          Math.abs(x - v.x) < 1.96 &&
+          Math.abs(z - v.z) < 2.6,
       )
     );
   }
@@ -456,6 +460,7 @@ export function pilot(b, cam, scene, notice) {
       ty: end.y,
       tz: end.z,
       own: true,
+      weapon: v.weapon,
       impact: !hit?.u && distance < 320,
     });
     v.ammo--;
