@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+    />
+    <title>LumenVale • Ashen Pass</title>
+    <!-- styles -->
+  </head>
+  <body>
+    <canvas id="view" aria-label="3D battlefield"></canvas>
+    <div class="shade"></div>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 56 58">
+          <path
+            d="M2 10 28 1 54 10 54 35 28 56 2 35Z"
+            stroke="currentColor"
+            fill="none"
+            stroke-width="2"
+          />
+          <path
+            d="M7 36 22 15 32 31 38 23 50 37 41 32 32 44 22 26 16 35ZM27 13 30 8 33 13 30 18Z"
+            fill="currentColor"
+          />
+        </svg>
+        <div>
+          <small>LUMENVALE</small>
+          <h1>ASHEN PASS</h1>
+        </div>
+      </div>
+      <div class="forces">
+        <div class="army blue">
+          <small>VANGUARD</small><strong id="blue">25,000</strong>
+          <div class="bar"><i id="bscore"></i></div>
+        </div>
+        <div class="center">
+          <span id="timer">07:00</span>
+          <div id="caps"></div>
+        </div>
+        <div class="army red">
+          <small>DOMINION</small><strong id="red">25,000</strong>
+          <div class="bar"><i id="rscore"></i></div>
+        </div>
+      </div>
+      <nav>
+        <button id="sound" title="Sound (M)" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9H7L12 5V19L7 15H3Z" />
+            <path id="waves" d="M16 9L22 15M22 9L16 15" />
+          </svg>
+        </button>
+        <button id="pause" title="Pause (Space)" aria-label="Pause or resume">
+          <svg viewBox="0 0 24 24">
+            <path id="pauseIcon" d="M8 5V19M16 5V19" stroke-width="3.5" />
+          </svg>
+        </button>
+        <button
+          id="settings"
+          title="Battle settings and controls"
+          aria-label="Settings and controls"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3 6H21M3 12H21M3 18H21M8 3V9M16 9V15M10 15V21" />
+          </svg>
+        </button>
+      </nav>
+    </header>
+    <div id="markers"></div>
+    <div id="notice" role="status"></div>
+    <div class="mapframe glass">
+      <div class="maplabel"><b>TACTICAL MAP</b><span>3 KM</span></div>
+      <canvas
+        id="map"
+        width="480"
+        height="360"
+        aria-label="Click to relocate camera or target support"
+      ></canvas>
+    </div>
+    <section id="support">
+      <div class="section-label"><i></i> FIRE SUPPORT <i></i></div>
+      <div class="cards">
+        <button data-id="0">
+          <kbd>1</kbd
+          ><svg viewBox="0 0 96 44">
+            <path
+              d="M8 39 31 29 37 19 33 16 40 10 50 18 82 5 84 3 93 2 95 7 84 11 82 10 54 23 58 29 49 30 41 32 21 37 20 40Z"
+            />
+            <circle cx="41" cy="32" r="10" stroke="#171d20" stroke-width="2" />
+            <circle cx="41" cy="32" r="4" fill="#262b2c" /></svg
+          ><span>BARRAGE</span><em></em>
+        </button>
+        <button data-id="1">
+          <kbd>2</kbd
+          ><svg viewBox="0 0 96 44">
+            <path
+              transform="rotate(23 48 22)"
+              d="M48 0Q52 2 53 15L80 29 80 33 54 27 53 35 62 40 62 43 49 40 47 40 34 43 34 40 43 35 42 27 16 33 16 29 43 15Q44 3 48 0Z"
+            /></svg
+          ><span>AIRSTRIKE</span><em></em>
+        </button>
+        <button data-id="2">
+          <kbd>3</kbd
+          ><svg viewBox="0 0 96 44">
+            <path
+              d="M13 25 19 20 33 19 30 14 38 10 42 10 42 7 53 7 53 9 60 9 65 14 92 14 92 17 65 17 59 20 75 23 82 29 76 29 69 38 24 38 15 30 10 30Z"
+            />
+            <path d="M20 29H73L68 35H26Z" fill="#252829" />
+            <g>
+              <circle cx="29" cy="32" r="2" />
+              <circle cx="37" cy="32" r="2" />
+              <circle cx="45" cy="32" r="2" />
+              <circle cx="53" cy="32" r="2" />
+              <circle cx="61" cy="32" r="2" />
+            </g></svg
+          ><span>ARMOR</span><em></em>
+        </button>
+      </div>
+    </section>
+    <div id="camera">
+      <button class="glass" id="mode">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 8H7L9 5H15L17 8H21V19H3Z" />
+          <circle cx="12" cy="13" r="3.5" /></svg
+        ><span>FIELD VIEW</span><kbd>V</kbd>
+      </button>
+      <div class="hint">DRAG TO LOOK &nbsp; · &nbsp; SCROLL TO ZOOM</div>
+    </div>
+    <dialog id="options">
+      <small>LUMENVALE &nbsp; / &nbsp; ASHEN PASS</small>
+      <h2 id="title">Battle settings</h2>
+      <p>
+        Command the Vanguard. Hold A, B and C to earn one point per second per
+        sector. Reach 400 points or lead when time runs out.
+      </p>
+      <div id="points"></div>
+      <div class="row">
+        <label for="scale">Troops on restart</label
+        ><select id="scale">
+          <option value="50000">50,000</option>
+          <option value="20000">20,000</option>
+          <option value="5000">5,000</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="quality">Graphics</label
+        ><select id="quality">
+          <option>High</option>
+          <option>Balanced</option>
+          <option>Low</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="rate">Battle speed</label
+        ><select id="rate">
+          <option value=".5">0.5×</option>
+          <option selected value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </div>
+      <p>
+        Move with WASD. Hold Shift for speed. Drag to look, scroll to change
+        altitude or click the map to travel. V switches views. H returns to the
+        pass.
+      </p>
+      <p>
+        Select support with 1–3, then click the ground or map. Right-click or
+        Esc cancels. Explosions damage both sides. M toggles sound. Space
+        pauses.
+      </p>
+      <footer>
+        <button id="restart">Restart battle</button
+        ><button id="resume">Resume</button>
+      </footer>
+    </dialog>
+    <div id="loading">ENTERING ASHEN PASS</div>
+    <!-- app -->
+  </body>
+</html>

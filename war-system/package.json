@@ -1,0 +1,20 @@
+{
+  "name": "lumenvale-ashen-pass",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.js",
+    "art": "blender -b -t 4 -P art/build.py"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "6.0.0",
+    "@fontsource/barlow-condensed": "6.0.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "prettier": "3.5.3",
+    "esbuild": "0.25.12"
+  }
+}
