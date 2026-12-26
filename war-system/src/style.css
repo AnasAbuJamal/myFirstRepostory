@@ -1049,3 +1049,125 @@ select {
     margin-bottom: 9px;
   }
 }
+#chain {
+  width: 100%;
+  height: 32px;
+  background: #182934;
+  border: 1px solid #354b5a;
+  border-radius: 3px;
+  color: #dce9ed;
+  padding: 3px 9px;
+  margin: 12px 0 5px;
+  font:
+    600 14px Barlow,
+    sans-serif;
+}
+#rank {
+  font: 11px monospace;
+  color: #a4b9c8;
+  letter-spacing: -0.3px;
+}
+#orders {
+  margin-top: 10px;
+}
+.command aside {
+  overflow: auto;
+}
+.combat,
+body.deployed :is(header, #camera, #support, .mapframe, #markers) {
+  display: none !important;
+}
+body.deployed:not(.command) #feed {
+  inset: 0;
+}
+body.deployed,
+body.deployed * {
+  cursor: none !important;
+}
+body.deployed .combat {
+  display: block !important;
+  position: absolute;
+  font: 13px monospace;
+  color: #f6fbff;
+  text-shadow: 0 1px 3px black;
+}
+.deployed #visor {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 50%,
+    rgba(166, 21, 6, var(--pain, 0))
+  );
+}
+.deployed #telemetry,
+#healthBox {
+  top: auto;
+  bottom: 54px;
+  right: 3%;
+  left: auto;
+  background: linear-gradient(90deg, #0a121ab0, #0a121a65);
+  border-left: 3px solid #92d2dd;
+  font: 600 18px monospace;
+  padding: 12px 16px;
+  letter-spacing: 1px;
+  white-space: pre;
+}
+#healthBox {
+  left: 3%;
+  right: auto;
+  min-width: 165px;
+}
+#healthBox i,
+#healthBox u {
+  display: block;
+  height: 4px;
+  background: #6a7178;
+}
+#healthBox i {
+  margin-top: 7px;
+}
+#healthBox u {
+  background: #98e7ec;
+}
+#help,
+#bearing {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: pre;
+  bottom: 16px;
+  padding: 6px 14px;
+  background: #09121980;
+}
+#bearing {
+  bottom: auto;
+  top: 16px;
+  letter-spacing: 1px;
+  border-bottom: 1px solid #ffffff77;
+}
+#help b {
+  color: #adebf2;
+}
+.deployed #reticle {
+  font: 22px monospace;
+  line-height: 1;
+  text-shadow: 0 0 3px #000;
+}
+body.deployed #notice {
+  bottom: 18%;
+}
+@media (max-width: 800px) {
+  body.deployed #help {
+    font-size: 10px;
+    white-space: normal;
+    width: 95%;
+    text-align: center;
+  }
+}
+#help {
+  white-space: nowrap;
+  bottom: 16px;
+}
+@media (max-width: 800px) {
+  body.deployed #help {
+    white-space: normal;
+  }
+}

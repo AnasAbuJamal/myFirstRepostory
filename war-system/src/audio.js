@@ -117,7 +117,14 @@ export class Sound {
       s.start(start);
       s.stop(start + length + 0.01);
     };
-    if (e.type === "burst") {
+    if (e.type === "rifle") {
+      voice(0, 0.16, 1.32, 7400, 980);
+      voice(0.012, 0.24, 0.56, 211, 52, true);
+      voice(0.06, 0.47, 0.39, 2160, 420);
+    } else if (e.type === "reload") {
+      voice(0, 0.11, 0.44, 4900, 1200);
+      voice(0.09, 0.08, 0.51, 3200, 790);
+    } else if (e.type === "burst") {
       for (let j = 0; j < 3; j++) voice(j * 0.083, 0.22, 0.42, 5100, 460);
     } else {
       let big = e.type !== "shot";

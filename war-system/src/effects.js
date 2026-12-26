@@ -144,12 +144,21 @@ export class Effects {
       if (d < 640) this.fire(x, z, 6, 2);
       return;
     }
+    if (type === "reload") return;
+    if (type === "rifle") {
+      if (!e.own) this.traces.push({ ...e, t: 0 });
+      if (e.impact)
+        this.puff(e.tx, e.ty, e.tz, 0.38, 0xcac2a6, 0.25, 0, 1, false);
+      return;
+    }
     if (type === "burst") {
       if (d < 500)
         for (let i = 0; i < 3; i++) {
           this.traces.push({
-            x: x + (r() - 0.5) * 27,
-            z: z + (r() - 0.5) * 27,
+            x,
+            y: e.y,
+            ty: e.ty,
+            z,
             tx: e.tx,
             tz: e.tz,
             t: -i * 0.09,
@@ -378,11 +387,11 @@ export class Effects {
         put(
           bullets,
           x,
-          height(x, z) + 1.7,
+          p.y + (p.ty - p.y) * q,
           z,
-          0.115,
-          0.115,
-          6,
+          0.034,
+          0.034,
+          1.9,
           null,
           Math.atan2(p.tx - p.x, p.tz - p.z),
         );

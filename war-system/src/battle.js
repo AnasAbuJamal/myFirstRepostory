@@ -1,3 +1,5 @@
+import { district, footprint, sight } from "./city.js";
+import { localAI } from "./infantry.js";
 import {
   random,
   clamp,
@@ -68,6 +70,26 @@ export class Battle {
     this.dz = new Float32Array(count);
     this.hp = new Uint8Array(count).fill(100);
     this.teams = [];
+    this.local = new Map();
+    this.divisions = Array.from({ length: 10 }, (_, id) => ({
+      sector: id % 5,
+      side: +(id >= 5),
+      commander: [
+        "Kerr",
+        "Vale",
+        "Sato",
+        "Reed",
+        "Idris",
+        "Fenn",
+        "Stone",
+        "Irwin",
+        "Yun",
+        "Lang",
+      ][id],
+      battalions: ["Atlas", "Birch", "Cobalt", "Drake", "Ember"].map(
+        (name, k) => ({ name, order: "Auto", lane: [0, -1, 1, -2, 2][k] }),
+      ),
+    }));
     const r = this.rng;
     for (let side = 0; side < 2; side++) {
       const dir = sign(side);
@@ -75,11 +97,16 @@ export class Battle {
         let sector = (j + 2) % 5,
           p = this.points[sector],
           i = this.units.length * 100;
-        let flank = (r() - 0.5) * 382,
-          depth = j < 5 ? 100 + r() * 36 : 140 + r() * 740;
+        const rank = Math.floor(j / 5),
+          bn = rank % 5,
+          company = Math.floor(rank / 5),
+          division = side * 5 + sector,
+          lane = this.divisions[division].battalions[bn].lane;
+        let flank = lane * 102 + (r() - 0.5) * 44,
+          depth = 66 + company * 163 + Math.abs(lane) * 48 + r() * 37;
         if (j === 0) {
-          flank = side ? 25 : -26;
-          depth = side ? 94 : 162;
+          flank = side ? 19 : -22;
+          depth = side ? 55 : 102;
         }
         const u = {
           i,
@@ -97,15 +124,17 @@ export class Battle {
           retreat: 0,
           cover: 0,
           update: 0,
-          cohort: j % 6,
+          division,
+          bn,
+          company,
         };
         this.units.push(u);
         for (let a = 0; a < 10; a++) {
-          const angle = r() * 6.283,
-            rad = Math.sqrt(r()) * 53;
+          const angle = a * 2.4 + u.phase + (r() - 0.5) * 0.3,
+            rad = 19 + Math.sqrt(a / 9) * 42;
           const team = {
             x: Math.cos(angle) * rad,
-            z: Math.sin(angle) * rad * 0.76,
+            z: Math.sin(angle) * rad * 0.95,
             phase: r() * 6,
             pace: 0.06 + r() * 0.14,
             wx: 0,
@@ -116,8 +145,8 @@ export class Battle {
           this.teams.push(team);
           for (let k = 0; k < 10; k++) {
             let q = i + a * 10 + k,
-              l = r() * 6.283,
-              d = Math.sqrt(r()) * 13;
+              l = k * 2.4 + team.phase + r() * 0.32,
+              d = 3 + Math.sqrt(k / 9) * 12;
             this.dx[q] = team.x + Math.cos(l) * d;
             this.dz[q] = team.z + Math.sin(l) * d;
           }
@@ -153,6 +182,10 @@ export class Battle {
     this.vehicle(0, "apc", -8, 51, { x: -17, z: -75 }, 2.35);
     this.vehicle(0, "gun", -14, 75, this.points[2]);
     for (let p of this.points) {
+      if (p.id === 2) {
+        district(this);
+        continue;
+      }
       for (let k = 0; k < 29; k++) {
         let x =
             p.x + (k % 2 ? 1 : -1) * (18 + Math.floor(k / 10) * 25 + r() * 7),
@@ -166,12 +199,11 @@ export class Battle {
       }
       for (let s of [-1, 1]) this.house(p.x + s * 46, p.z + 75, "wall", 1, 80);
     }
-    this.house(27, 8);
-    this.house(-41, 14);
     for (let z of bridges) this.house(river(z), z, "bridge", 1, 240);
     for (let h of this.bases) this.house(h.x, h.z, "base", 3, 560);
     this.blocks = new Map();
     for (const h of this.houses) {
+      footprint(h);
       for (
         let a = Math.floor((h.x - 12) / 48);
         a <= Math.floor((h.x + 12) / 48);
@@ -221,38 +253,44 @@ export class Battle {
     const p = this.points[u.sector],
       t = this.time,
       dir = sign(u.side);
-    const cycle = (u.cohort + Math.floor(t / 120)) % 6;
-    const focus = this.mission === p.id;
+    const command = this.divisions[u.division].battalions[u.bn];
+    const requested =
+      command.order !== "Auto" ? command.order : u.side ? "Auto" : p.order;
+    const losing = p.control * dir < -0.3;
     const order =
-      !u.side && p.order !== "Auto" ? p.order : focus ? "Advance" : "Auto";
-    let depth =
-      cycle === 5
-        ? 600
-        : cycle === 4
-          ? 365
-          : cycle === 3
-            ? 205
-            : cycle === 2
-              ? 106
-              : 34;
-    if (this.total <= 5000 && cycle >= 4) depth *= 0.53;
-    if (order === "Advance") depth = depth * 0.58 - 42;
-    if (order === "Hold") depth = 65 + depth * 0.47;
-    if (order === "Withdraw" || u.retreat > t || (p.ammo < 9 && !u.side))
-      depth = 350 + depth * 0.42;
-    if (u.role === "sniper") depth += 75;
-    if (u.role === "special") depth -= 33;
-    const anim = Math.sin(u.phase + t * 0.019);
-    u.state = depth > 316 ? "Reserve" : depth < 76 ? "Advance" : "Hold";
+      requested !== "Auto"
+        ? requested
+        : losing || this.mission === p.id
+          ? "Advance"
+          : p.control * dir > 0.65
+            ? "Hold"
+            : "Patrol";
+    // Relieve pairs on a staggered clock. Keep the other battalions on their own axes.
+    const rotation = Math.floor((t + u.bn * 15 + (u.side ? 13 : 0)) / 104);
+    const lines = Math.ceil(
+      (this.total / 200 - ((u.sector + 3) % 5) - u.bn * 5) / 25,
+    );
+    // Alternating pairs move one line per turn and reverse at each end.
+    const slot =
+      ((u.company % 2 ? 2 * lines - 1 - u.company : u.company) + rotation) %
+      (2 * lines);
+    const line = slot < lines ? slot : 2 * lines - 1 - slot;
+    u.line = line;
+    const wave = Math.sin(t * 0.017 + u.phase);
+    let depth = 34 + line * 162 + Math.abs(command.lane) * 33 + wave * 22;
+    if (order === "Advance") depth -= line === 0 ? 61 : 36;
+    if (order === "Hold") depth += 44;
+    if (u.role === "sniper") depth += 48;
+    if (u.role === "special") depth -= 25;
+    const pull =
+      order === "Withdraw" || u.retreat > t || (!u.side && p.ammo < 9);
+    if (pull) depth += 320;
+    u.state = pull ? "Withdraw" : line > 1 ? "Reserve" : order;
     u.goal = {
-      x: clamp(
-        p.x + u.flank * (depth < 82 ? 0.59 : 1) + anim * 33,
-        -1280,
-        1180,
-      ),
-      z: p.z + dir * (depth + anim * 36),
+      x: clamp(p.x + u.flank + wave * 21 + (line % 2 ? 21 : -9), -1330, 1160),
+      z: p.z + dir * depth,
     };
-    u.update = t + 8 + this.rng() * 6;
+    u.update = t + 6 + this.rng() * 4;
   }
   // Teams move on separate paths around their company. Ten soldiers share a path,
   // with irregular individual spacing, local cover and independent step phases.
@@ -264,8 +302,11 @@ export class Battle {
     for (let a = 0; a < 10; a++) {
       let team = this.teams[u.i / 10 + a],
         angle = t * team.pace + team.phase;
-      let wx = Math.sin(angle) * 7,
-        wz = Math.cos(angle * 0.8) * 8;
+      let wx = Math.sin(angle) * 9,
+        wz = Math.cos(angle * 0.8) * 9;
+      // Alternate moving elements and covering elements after contact.
+      if (cover)
+        wz += sign(u.side) * Math.sin(t * 0.32 + Math.PI * (a % 2)) * 6;
       let tx = u.x + team.x + wx,
         tz = u.z + team.z + wz;
       const near = this.blocks.get(
@@ -294,7 +335,6 @@ export class Battle {
       team.wz = wz;
       for (let k = 0; k < 10; k++) {
         const i = u.i + a * 10 + k;
-        if (!this.hp[i]) continue;
         this.dx[i] += wx - wx0;
         this.dz[i] += wz - wz0;
       }
@@ -303,18 +343,28 @@ export class Battle {
   }
   // Use the same local position for rendering, hit detection and player fire.
   position(u, i, out) {
+    const local = this.local.get(i);
+    if (!local) return this.nominal(u, i, out);
+    const k = clamp((this.time - local.time) * 4, 0, 1);
+    out.x = local.px + (local.x - local.px) * k;
+    out.z = local.pz + (local.z - local.pz) * k;
+    return out;
+  }
+  nominal(u, i, out) {
     const team = this.teams[Math.floor(i / 10)],
-      blend = 1 - (this.time % 1);
+      blend = 1 - ((this.time + 1e-7) % 1);
     let x = u.x + this.dx[i] - (team.deltaX || 0) * blend,
       z = u.z + this.dz[i] - (team.deltaZ || 0) * blend;
+    x += Math.sin(i * 7 + this.time * 0.71) * 1.9;
+    z += Math.cos(i * 4.7 + this.time * 0.55) * 2.2;
     const nearby = this.blocks.get(
       Math.floor(x / 48) + 128 * Math.floor(z / 48),
     );
     if (nearby)
       for (let h of nearby) {
         if (h.hp <= 0 || h.kind === "bridge") continue;
-        let w = h.kind === "tower" ? 4 : h.kind === "wall" ? 10 : 7,
-          l = h.kind === "wall" ? 1 : 6;
+        let w = h.w + 0.34,
+          l = h.l + 0.34;
         const dx = x - h.x,
           dz = z - h.z;
         if (Math.abs(dx) < w && Math.abs(dz) < l) {
@@ -329,7 +379,7 @@ export class Battle {
     out.z = z;
     return out;
   }
-  order(id, action) {
+  order(id, action, bn = -1) {
     const p = this.points[id];
     if (
       !p ||
@@ -337,7 +387,17 @@ export class Battle {
       !["Advance", "Hold", "Withdraw", "Auto"].includes(action)
     )
       return false;
+    const div = this.divisions[id];
+    if (bn !== -1) {
+      if (!Number.isInteger(bn) || !div.battalions[bn]) return false;
+      div.battalions[bn].order = action;
+      for (const u of this.units)
+        if (u.division === id && u.bn === bn) this.route(u);
+      this.report(div.battalions[bn].name + " · " + action, "order");
+      return true;
+    }
     p.order = action;
+    for (const bn of div.battalions) bn.order = "Auto";
     for (const u of this.units) if (!u.side && u.sector === id) this.route(u);
     for (const v of this.vehicles)
       if (
@@ -508,7 +568,13 @@ export class Battle {
     let before = v.hp;
     v.hp = Math.max(0, v.hp - amount);
     if (v.floors && before !== v.hp) {
-      this.damage++;
+      if (
+        [0.68, 0.55, 0.45].some(
+          (k) => before >= v.max * k && v.hp < v.max * k,
+        ) ||
+        !v.hp
+      )
+        this.damage++;
       if (before > v.max * 0.68 && v.hp <= v.max * 0.68)
         this.emit("glass", { x: v.x, z: v.z });
       if (v.hp < v.max * 0.45 && !v.burn) v.burn = this.time + 32;
@@ -528,6 +594,19 @@ export class Battle {
     this.scars.push({ x, z, r, cut: collateral === 1 || r >= 20 });
     if (this.scars.length > 3200) this.scars.shift();
     const pt = {};
+    const exposed =
+      this.player &&
+      this.time >= this.player.safe &&
+      dist(this.player, { x, z }) < r &&
+      sight(
+        this,
+        { x, z, y: height(x, z) + 0.8 },
+        {
+          x: this.player.x,
+          z: this.player.z,
+          y: height(this.player.x, this.player.z) + this.player.eye,
+        },
+      );
     for (let u of this.units) {
       if (!u.n || Math.abs(u.x - x) > r + 94 || Math.abs(u.z - z) > r + 94)
         continue;
@@ -551,11 +630,13 @@ export class Battle {
             power * (1 - d / r) * (v.floors ? collateral : 1),
           );
       }
-    if (this.player && dist(this.player, { x, z }) < r)
+    if (exposed) {
+      this.player.hurt = this.time;
       this.player.hp = Math.max(
         0,
         this.player.hp - power * (1 - dist(this.player, { x, z }) / r),
       );
+    }
   }
   nearest(a, max) {
     let best = null,
@@ -590,7 +671,9 @@ export class Battle {
       );
     for (let p of this.points) {
       const link = this.hq.hp > 0 && (p.id !== 0 || this.bridgeUp);
-      const active = p.order === "Advance";
+      const active =
+        p.order === "Advance" ||
+        this.divisions[p.id].battalions.some((q) => q.order === "Advance");
       p.ammo = clamp(
         p.ammo + (link ? 0.087 : 0) - (active ? 0.245 : 0.086),
         0,
@@ -635,6 +718,7 @@ export class Battle {
     const second = this.tick % 4 === 0,
       peace = this.truce > t;
     if (second) this.logistics();
+    if (this.player) localAI(this);
     for (let u of this.units) {
       if (!u.n) continue;
       const p = this.points[u.sector];
@@ -658,19 +742,26 @@ export class Battle {
         (u.side ? 1 : 0.32 + p.ammo * 0.0068) *
         (u.role === "special" ? 1.4 : 1);
       const n = Math.ceil(u.n * 0.019);
-      for (let j = 0; j < n; j++)
+      for (let j = 0; j < n; j++) {
+        const i = enemy.i + Math.floor(r() * 100),
+          shooter = u.i + Math.floor(r() * 100);
+        if (!this.hp[i] || !this.hp[shooter]) continue;
+        const a = this.position(u, shooter, {}),
+          c = this.position(enemy, i, {});
+        a.y = height(a.x, a.z) + 1.5;
+        c.y = height(c.x, c.z) + 1.2;
+        if (!sight(this, a, c)) continue;
         this.hurt(
           enemy,
-          enemy.i + Math.floor(r() * 100),
+          i,
           (sniper ? 85 : 28 + r() * 28) * strength * (1 - enemy.cover),
         );
+        this.emit("burst", { ...a, tx: c.x, tz: c.z, ty: c.y });
+      }
       if (u.n < 55 && u.retreat < t && r() < 0.17) {
         u.retreat = t + 95;
         this.route(u);
       }
-      this.emit("burst", { x: u.x, z: u.z, tx: enemy.x, tz: enemy.z });
-      if (u.side && this.player && dist(u, this.player) < 95)
-        this.player.hp = Math.max(0, this.player.hp - 4);
     }
     for (let v of this.vehicles) {
       if (v.hp <= 0 || v.player) continue;
@@ -721,6 +812,10 @@ export class Battle {
         "shell",
         0.117,
       );
+    }
+    if (second && !peace && this.player?.hp > 0) {
+      const p = this.closest(this.player);
+      if (dist(p, this.player) < 55) p.pressure[0] += 30;
     }
     if (second && !peace)
       for (let p of this.points) {
@@ -802,8 +897,8 @@ export class Battle {
                 if (h.hp <= 0 || h.kind === "bridge") continue;
                 let dx = u.x - h.x,
                   dz = u.z - h.z;
-                const w = h.kind === "tower" ? 6 : h.kind === "wall" ? 12 : 9,
-                  l = h.kind === "wall" ? 3 : 8;
+                const w = h.w + 2.1,
+                  l = h.l + 2.1;
                 if (Math.abs(dx) < w && Math.abs(dz) < l) {
                   if (w - Math.abs(dx) < l - Math.abs(dz)) {
                     u.x = h.x + Math.sign(dx || 1) * w;

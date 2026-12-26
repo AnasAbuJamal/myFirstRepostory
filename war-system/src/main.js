@@ -53,10 +53,10 @@ let command = true,
   atlas,
   driver,
   terrain;
-let x = 9,
+let x = 2,
   z = 96,
   alt = 5.7,
-  yaw = 0.092,
+  yaw = 0.015,
   pitch = 0.141,
   rate = 1,
   lastEntry = null;
@@ -116,10 +116,10 @@ function focus() {
   $("camlabel").textContent =
     "CAM 0" + (active + 1) + "  /  " + p.name.toUpperCase();
   if (active === 2) {
-    x = 9;
+    x = 2;
     z = 96;
     alt = 5.7;
-    yaw = 0.092;
+    yaw = 0.015;
     pitch = 0.141;
   } else {
     x = p.x + 29;
@@ -144,6 +144,11 @@ function resize() {
   cam.updateProjectionMatrix();
 }
 function switchView(isCommand) {
+  if (isCommand && driver.unit) {
+    if (driver.unit.hp > 0) noticeTime = 0;
+    document.body.classList.remove("deployed");
+    if (document.pointerLockElement === view) document.exitPointerLock();
+  }
   if (isCommand && driver.unit) {
     driver.leave();
     focus();
@@ -208,9 +213,35 @@ function hud(now) {
         ? "2× PTS"
         : "1× PTS") +
     "</span>";
+  const div = b.divisions[active],
+    bn = $("chain");
+  if (bn.dataset.id !== String(active)) {
+    bn.dataset.id = active;
+    bn.replaceChildren(
+      new Option(
+        "Division 0" + (active + 1) + "   /   Gen. " + div.commander,
+        "-1",
+      ),
+    );
+    for (const [i, c] of div.battalions.entries())
+      bn.add(new Option(c.name + " Battalion", i));
+  }
+  const choice = +bn.value;
+  const current = div.battalions[choice]?.order ?? p.order;
+  const roster = b.units.filter(
+    (u) => u.division === active && (choice === -1 || u.bn === choice) && u.n,
+  );
+  const count = roster.reduce((s, u) => s + u.n, 0);
+  $("rank").textContent =
+    roster.length +
+    " companies  /  " +
+    format(count) +
+    " troops  /  " +
+    roster.filter((u) => u.state === "Reserve").length +
+    " reserve";
   for (const o of orders)
-    o.classList.toggle("active", p.order === o.textContent);
-  $("auto").classList.toggle("active", p.order === "Auto");
+    o.classList.toggle("active", current === o.textContent);
+  $("auto").classList.toggle("active", current === "Auto");
   if (lastEntry !== b.log[0]) {
     lastEntry = b.log[0];
     $("entries").replaceChildren();
@@ -245,7 +276,29 @@ function hud(now) {
       " – " +
       format(b.score[1]) +
       " PTS";
-  $("reticle").hidden = !driver.unit;
+  const v = driver.unit;
+  $("reticle").hidden = !v || v.sprinting || !!v.reload;
+  if (v) {
+    $("reticle").textContent = v.hit > b.time ? "×" : v.ads > 0.85 ? "·" : "+";
+    $("reticle").style.color = v.hit > b.time && v.kill ? "#ff785e" : "white";
+    $("health").textContent = "HP  " + Math.ceil(v.hp);
+    $("vital").style.width = v.hp + "%";
+    $("bearing").textContent =
+      "ABCDE"[active] +
+      "   /   " +
+      p.name.toUpperCase() +
+      "    ·    " +
+      Math.round(Math.hypot(v.x - p.x, v.z - p.z)) +
+      " M     /     " +
+      String(
+        Math.round((360 - (((yaw * 180) / Math.PI) % 360)) % 360),
+      ).padStart(3, "0") +
+      "°";
+    $("visor").style.setProperty(
+      "--pain",
+      clamp(1 - 2 * (b.time - v.hurt), 0, 1),
+    );
+  }
   cards.forEach((el, i) => {
     const t = b.cool[i] - b.time;
     el.classList.toggle("active", selected === i);
@@ -265,10 +318,11 @@ function hud(now) {
           supports[selected].name +
           "   /   Esc to cancel"
         : "";
-  atlas.draw({ x, z, yaw }, active, selected);
+  if (!v) atlas.draw({ x, z, yaw }, active, selected);
 }
 function togglePause() {
   paused = !paused;
+  clearTrigger();
   sound.pause(paused || options.open || dialog.open);
   noticeTime = 0;
   $("pauseIcon").setAttribute(
@@ -328,32 +382,34 @@ function action(title, description, items) {
   }
   if (!dialog.open) dialog.showModal();
 }
+function clearTrigger() {
+  keys.clear();
+  if (driver.unit)
+    driver.unit.aim = driver.unit.trigger = driver.unit.tap = false;
+}
 function deploy() {
-  action(
-    "Deploy to field",
-    "WASD moves or steers. Drag to aim, click to fire. E and Q change altitude. Tab returns to Command.",
-    [
-      ["foot", "Infantry", "First person"],
-      ["tank", "Bastion", "Heavy tank"],
-      ["apc", "Rook", "Armored carrier"],
-      ["heli", "Heron", "Helicopter"],
-      ["jet", "Kestrel", "Fighter jet"],
-      ["ship", "Tempest", "Frigate"],
-    ].map(([id, label, hint]) => [
-      label,
-      hint,
-      () => {
-        dialog.close();
-        select(-1);
-        switchView(false);
-        overhead = false;
-        const start = driver.enter(id, b.points[active]);
-        yaw = start.yaw;
-        pitch = start.pitch;
-        $("mode").querySelector("span").textContent = "AERIAL VIEW";
-        notice("Deployed · " + label);
-      },
-    ]),
+  select(-1);
+  switchView(false);
+  overhead = false;
+  if (paused) togglePause();
+  const start = driver.enter(b.points[active]);
+  yaw = start.yaw;
+  pitch = start.pitch;
+  document.body.classList.add("deployed");
+  document.activeElement?.blur();
+  resize();
+  notice("Infantry deployed  ·  Cyan marks allies");
+  try {
+    view
+      .requestPointerLock?.()
+      ?.catch(() => notice("Mouse lock unavailable · use arrow keys to turn"));
+  } catch {}
+}
+function direct(action) {
+  b.order(
+    active,
+    action,
+    $("chain").dataset.id === String(active) ? +$("chain").value : -1,
   );
 }
 function campaign() {
@@ -452,8 +508,8 @@ function controls() {
   $("fit").onclick = atlas.reset;
   $("layers").onclick = () =>
     $("layers").classList.toggle("active", atlas.toggle());
-  orders.forEach((o) => (o.onclick = () => b.order(active, o.textContent)));
-  $("auto").onclick = () => b.order(active, "Auto");
+  orders.forEach((o) => (o.onclick = () => direct(o.textContent)));
+  $("auto").onclick = () => direct("Auto");
   $("mode").onclick = mode;
   $("pause").onclick = togglePause;
   $("settings").onclick = panel;
@@ -477,6 +533,22 @@ function controls() {
     if (options.open || dialog.open || e.repeat) return;
     const k = e.key.toLowerCase();
     keys.add(k);
+    if (driver.unit) {
+      if (k === "tab" || k === "escape") {
+        e.preventDefault();
+        switchView(true);
+        return;
+      }
+      if (k === " ") {
+        e.preventDefault();
+        togglePause();
+      }
+      if (k === "m") $("sound").click();
+      if (!paused && k === "r") driver.reload();
+      if (!paused && k === "b") driver.unit.auto = !driver.unit.auto;
+      return;
+    }
+    if (e.target.tagName === "SELECT" && k !== "tab") return;
     if (k === " ") {
       e.preventDefault();
       togglePause();
@@ -501,7 +573,32 @@ function controls() {
     if (/^[1-6]$/.test(k)) select(Number(k) - 1);
   });
   window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-  window.addEventListener("blur", () => keys.clear());
+  window.addEventListener("blur", clearTrigger);
+  document.addEventListener("pointerlockchange", () => {
+    if (driver.unit && !document.pointerLockElement) switchView(true);
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (
+      !driver.unit ||
+      paused ||
+      Math.abs(e.movementX) > 350 ||
+      Math.abs(e.movementY) > 350
+    )
+      return;
+    const speed = 0.0021 * (1 - 0.48 * driver.unit.ads);
+    yaw -= (e.movementX || 0) * speed;
+    pitch = clamp(pitch + (e.movementY || 0) * speed, -1.41, 1.41);
+  });
+  view.addEventListener("mousedown", (e) => {
+    if (!driver.unit || paused) return;
+    if (e.button === 0) driver.unit.tap = driver.unit.trigger = true;
+    if (e.button === 2) driver.unit.aim = true;
+  });
+  window.addEventListener("mouseup", (e) => {
+    if (!driver.unit) return;
+    if (e.button === 0) driver.unit.trigger = false;
+    if (e.button === 2) driver.unit.aim = false;
+  });
   window.addEventListener("resize", resize);
   view.onwheel = (e) => {
     if (driver.unit) return;
@@ -510,6 +607,7 @@ function controls() {
   };
   view.oncontextmenu = (e) => e.preventDefault();
   view.onpointerdown = (e) => {
+    if (driver.unit) return;
     if (e.button === 2) {
       select(-1);
       return;
@@ -532,7 +630,6 @@ function controls() {
     drag = null;
     if (!d || Math.hypot(d.a - e.clientX, d.f - e.clientY) > 6) return;
     if (selected < 0) {
-      if (driver.unit && !paused) driver.shoot(hit(new T.Vector2()));
       return;
     }
     const pt = hit(
@@ -590,18 +687,29 @@ async function start() {
     let dt = clamp((now - last) / 1000, 0, 0.2);
     last = now;
     const delta =
-      paused || options.open || dialog.open || b.win !== null ? 0 : dt * rate;
+      paused || options.open || dialog.open || b.win !== null
+        ? 0
+        : dt * (driver.unit ? 1 : rate);
     acc += delta;
     while (acc >= 0.05) {
       b.step(0.05);
       acc -= 0.05;
     }
-    let vehicle = driver.move(delta, keys, yaw, pitch);
-    if (vehicle) {
-      x = vehicle.x;
-      z = vehicle.z;
-      yaw = vehicle.yaw;
-      alt = vehicle.y - height(x, z);
+    if (driver.unit) {
+      yaw += (+keys.has("arrowleft") - keys.has("arrowright")) * delta * 1.5;
+      pitch = clamp(
+        pitch + (+keys.has("arrowdown") - keys.has("arrowup")) * delta,
+        -1.41,
+        1.41,
+      );
+    }
+    const pose = driver.move(delta, keys, yaw, pitch);
+    if (driver.unit && (!pose || b.win !== null)) switchView(true);
+    if (pose) {
+      x = pose.x;
+      z = pose.z;
+
+      alt = pose.y - height(x, z);
     } else if (!command) {
       const move = dt * (keys.has("shift") ? 4 : 1) * (16 + 0.64 * alt),
         f = (+keys.has("w") - keys.has("s")) * move,
@@ -611,12 +719,17 @@ async function start() {
     }
     cam.position.set(x, height(x, z) + alt, z);
     cam.rotation.set(
-      -pitch + fx.shake * 0.023 * Math.sin(77 * b.time),
-      yaw,
+      -(pose?.pitch ?? pitch) + fx.shake * 0.023 * Math.sin(77 * b.time),
+      pose?.yaw ?? yaw,
       0,
       "YXZ",
     );
     cam.updateMatrixWorld();
+    const v = driver.unit;
+    if (delta && v && (v.tap || (v.trigger && v.auto))) {
+      driver.shoot();
+      v.tap = false;
+    }
     scene.fog.density = 0.00255 / (1 + alt * 0.0042);
     ring.visible = false;
     if (!command && selected >= 0) {

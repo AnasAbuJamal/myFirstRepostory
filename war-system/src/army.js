@@ -86,7 +86,7 @@ export function village(scene, b) {
     diffuseColor.rgb*=.74+v*.18+grit*.14-mortar*.14;`,
       );
   };
-  const block = instances(scene, new T.BoxGeometry(), mat, 18500, true);
+  const block = instances(scene, new T.BoxGeometry(), mat, 40000, true);
   let n = -1;
   return () => {
     let count = b.damage;
@@ -110,8 +110,16 @@ export function village(scene, b) {
       }
       if (v.kind === "wall" && v.hp > 0) {
         for (let j = -4; j <= 4; j++)
-          if (v.hp > v.max * 0.55 || Math.abs(j) > 1)
-            put(block, x + j * 2, y + 1, z, 1.98, 2.6, 0.85, 0x8b856f);
+          put(
+            block,
+            x + j * 2,
+            y + 1,
+            z,
+            1.98,
+            2.6,
+            0.85,
+            v.hp > v.max * 0.55 ? 0x8b856f : 0x62574b,
+          );
         continue;
       }
       if (v.kind === "base" && v.hp > 0) {
@@ -120,6 +128,69 @@ export function village(scene, b) {
         put(block, x, y + 12, z, 0.26, 24, 0.26, 0x494a46);
         for (let j = -1; j <= 1; j++)
           put(block, x + j * 6, y + 2, z + 6.55, 4, 3, 0.1, 0x222928);
+        continue;
+      }
+      if (v.kind === "arcade") {
+        put(
+          block,
+          x,
+          y + (v.hp > 0 ? 1.3 : 0),
+          z,
+          0.92,
+          v.hp > 0 ? 4.8 : 0.44,
+          9.5,
+          0xa69e89,
+        );
+        if (v.hp > 0) put(block, x, y + 3.68, z, 6.1, 0.35, 10, 0x696453);
+        continue;
+      }
+      if (v.kind === "barrier") {
+        const high = v.hp > 0;
+        put(
+          block,
+          x,
+          y + (high ? 0.29 : 0),
+          z,
+          5.2,
+          high ? 1.85 : 0.3,
+          1.1,
+          0x827b6c,
+        );
+        if (high)
+          for (let k = -2; k <= 2; k++)
+            put(block, x + k, y + 1.12, z, 0.62, 0.24, 1.12, 0xddaa52);
+        continue;
+      }
+      if (v.kind === "urban" && v.hp >= v.max * 0.68) {
+        const h = 3.98 * floors,
+          skin = [0xc1b8a6, 0x907669, 0xad9c87, 0x818986, 0xc4a67e][
+            Math.abs(x + z * 7) % 5
+          ];
+        put(block, x, y + h / 2 - 1, z, 13, h + 2, 11, skin);
+        put(block, x, y + h, z, 13.35, 0.45, 11.4, 0x76726a);
+        put(block, x + 2, y + h + 0.8, z - 1, 4, 1.4, 3, 0x82786d);
+        for (let j = 0; j < floors; j++) {
+          const fy = y + 2.3 + 3.98 * j;
+          put(block, x, fy, z, 13.08, 1.6, 11.08, 0x364449);
+          put(block, x, fy - 0.88, z, 13.38, 0.19, 11.38, 0x999286);
+        }
+        for (let k = -2; k <= 2; k++)
+          put(block, x + k * 3, y + h / 2, z, k % 2 ? 0.26 : 1, h, 11.18, skin);
+        for (let k = -1; k <= 1; k++)
+          put(block, x, y + h / 2, z + k * 4.91, 13.19, h, 1.32, skin);
+        for (let j of [-1, 1]) {
+          put(block, x, y + 1.43, z + j * 5.61, 1.9, 3, 0.18, 0x302e29);
+          put(
+            block,
+            x,
+            y + 3.04,
+            z + j * 6.05,
+            4,
+            0.18,
+            1.45,
+            x % 3 ? 0x605e4a : 0x8b4f38,
+          );
+        }
         continue;
       }
       const tower = v.kind === "tower",
@@ -374,7 +445,27 @@ export function army(scene, b, kit) {
     }
     return units.get(v);
   }
+  const tags = instances(
+    scene,
+    new T.OctahedronGeometry(1),
+    new T.MeshBasicMaterial({ color: 0x65eaff }),
+    500,
+    false,
+  );
   function soldier(x, y, z, u, i, detailed) {
+    if (
+      b.player &&
+      !u.side &&
+      Math.hypot(x - b.player.x, z - b.player.z) < 68 &&
+      tags.count < 500
+    ) {
+      const r = Math.min(
+        0.105,
+        0.022 + Math.hypot(b.player.x - x, b.player.z - z) * 0.004,
+      );
+      put(tags, x, y + 2.26, z, r, r * 1.2, r, null);
+    }
+    const local = b.local.get(i);
     const torso = detailed ? body : mid,
       thigh = detailed ? legs : strides;
     put(groundShadows, x, y + 0.085, z, 1.32, 1.76, 1, null, 0, -Math.PI / 2);
@@ -383,11 +474,16 @@ export function army(scene, b, kit) {
     const a = moving
       ? Math.sin(b.time * (7.1 + (i % 5) * 0.32) + i) * (duck ? 0.24 : 0.47)
       : 0.09;
-    const angle = moving
-      ? Math.atan2(u.x - u.goal.x, u.z - u.goal.z)
-      : u.side
-        ? Math.PI
-        : 0;
+    const angle =
+      local?.cool > b.time
+        ? local.face
+        : local && Math.hypot(local.px - local.x, local.pz - local.z) > 0.07
+          ? Math.atan2(local.px - local.x, local.pz - local.z)
+          : moving
+            ? Math.atan2(u.x - u.goal.x, u.z - u.goal.z)
+            : u.side
+              ? Math.PI
+              : 0;
     const tint = u.side
       ? 0xe8af89
       : u.role === "sniper"
@@ -490,6 +586,8 @@ export function army(scene, b, kit) {
       );
       air.push({ x, z });
     }
+    tags.instanceMatrix.needsUpdate = true;
+    tags.count = 0;
     groundShadows.count =
       body.count =
       legs.count =

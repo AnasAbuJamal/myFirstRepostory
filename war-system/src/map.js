@@ -138,6 +138,29 @@ function atlas(b) {
     path(c, pts, "#a0a195", 5);
   }
   for (let p of [...b.points, ...b.bases]) {
+    if (p.id === 2) {
+      for (let i = -5; i <= 5; i++) {
+        path(
+          c,
+          [
+            [i * 46, -345],
+            [i * 46, 115],
+          ],
+          "#8e968f80",
+          4,
+        );
+        path(
+          c,
+          [
+            [-230, i * 46 - 115],
+            [230, i * 46 - 115],
+          ],
+          "#8e968f80",
+          4,
+        );
+      }
+      continue;
+    }
     c.save();
     c.translate(p.x, p.z);
     c.rotate((r() - 0.5) * 0.83);
@@ -393,6 +416,11 @@ export function tacticalMap(b, el, mini, onPoint) {
           py - 3,
         );
     }
+    for (const v of b.houses)
+      if (v.kind === "urban" || v.kind === "barrier" || v.kind === "arcade") {
+        c.fillStyle = v.hp > 0 ? "#a2b5b877" : "#190f0dbb";
+        c.fillRect(...coord(v.x - v.w, v.z - v.l), v.w * 2 * s, v.l * 2 * s);
+      }
     const pt = {};
     for (let u of b.units) {
       if (!u.n) continue;

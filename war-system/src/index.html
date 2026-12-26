@@ -37,7 +37,7 @@
             <path d="M12 1V7M12 17V23M1 12H7M17 12H23" /></svg
           >Field
         </button>
-        <button id="deploy">
+        <button id="deploy" title="Deploy infantry · Tab to return">
           <svg viewBox="0 0 24 24">
             <path
               d="M12 2L22 8L12 14L2 8ZM2 12L12 18L22 12M2 16L12 22L22 16"
@@ -209,6 +209,14 @@
           <div id="visor">
             <span id="reticle">+</span>
             <div id="telemetry"></div>
+            <div class="combat" id="bearing"></div>
+            <div class="combat" id="healthBox">
+              <b id="health"></b><i><u id="vital"></u></i>
+            </div>
+            <div class="combat" id="help">
+              <b>TAB</b> Command　 <b>RMB</b> Aim　 <b>R</b> Reload　
+              <b>B</b> Fire mode　 <b>C</b> Crouch　 <b>SHIFT</b> Sprint
+            </div>
           </div>
           <button id="expand" title="Open field view">
             <span><i></i> LIVE FEED</span
@@ -235,6 +243,8 @@
           <div id="numbers"></div>
           <div id="power"><i></i></div>
           <div id="supply"></div>
+          <select aria-label="Chain of command" id="chain"></select>
+          <div id="rank"></div>
           <div id="orders">
             <button>Advance</button><button>Hold</button
             ><button>Withdraw</button>
@@ -311,9 +321,14 @@
         </select>
       </div>
       <p>
-        Move with WASD. Hold Shift for speed. Drag to look, scroll to change
-        altitude or click the map to travel. V switches views. H returns to the
-        pass. Tab returns to Command.
+        Deploy enters first person. Move with WASD, look with the mouse, hold
+        right to aim and click left to shoot. B changes fire mode. R reloads.
+        Hold C to crouch. Tab or Esc returns to Command.
+      </p>
+      <p>
+        In Field, move with WASD. Hold Shift for speed. Drag to look, scroll to
+        change altitude or click the map to travel. V switches views. H returns
+        to the pass. Tab returns to Command.
       </p>
       <p>
         Click a sector on the command map to direct its forces. Select support

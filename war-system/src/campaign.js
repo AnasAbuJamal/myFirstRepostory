@@ -1,10 +1,10 @@
 // Snapshots are local to this browser. The same seed and roster rebuild terrain and spatial indices.
 import { Battle, random } from "./battle.js";
-const key = "lv.ashen.2";
+const key = "lv.ashen.3";
 export function serialize(b) {
-  const { hp, dx, dz, blocks, events, rng, player, ...rest } = b;
+  const { hp, dx, dz, local, blocks, events, rng, player, ...rest } = b;
   return JSON.stringify({
-    version: 2,
+    version: 3,
     rest,
     hp: Array.from(hp),
     randomState: rng.state(),
@@ -12,7 +12,7 @@ export function serialize(b) {
 }
 export function restore(data) {
   const { version, rest, hp, randomState } = JSON.parse(data);
-  if (version !== 2 || hp.length !== rest.total)
+  if (version !== 3 || hp.length !== rest.total)
     throw Error("Incompatible save");
   const b = new Battle(rest.total, rest.seed, rest.limit / 60);
   const buildings = b.houses;

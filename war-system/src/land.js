@@ -169,6 +169,14 @@ export function landscape(scene) {
   vec3 dirt=vec3(.39,.262,.15)*(.73+.36*large+.16*smoothstep(.18,.58,tracks+t.g*.18)+.026*sin(lane*32.+t.r));
   float scorched=1.-step(.04,diffuseColor.b);
   diffuseColor.rgb=mix(diffuseColor.rgb,dirt,(1.-scorched)*(1.-smoothstep(3.7,5.9,path+t.r*.76+large)));
+  vec2 district=uv+vec2(0.,115.);
+  float mask=1.-smoothstep(227.,239.,max(abs(district.x),abs(district.y)));
+  vec2 grid=abs(mod(district+23.,46.)-23.);
+  float distRoad=min(grid.x,grid.y);
+  vec3 city=mix(vec3(.125,.126,.118),vec3(.32,.287,.23),smoothstep(4.7,4.88,distRoad));
+  city+=vec3(.25,.22,.15)*(1.-smoothstep(.06,.15,distRoad))*step(.44,fract((uv.x+uv.y)/6.));
+  city+=vec3(.27,.26,.22)*(1.-smoothstep(.05,.19,abs(distRoad-4.1)));
+  diffuseColor.rgb=mix(diffuseColor.rgb,city,mask*(1.-scorched)*.94);
   diffuseColor.rgb*=.21+.39*t.r+.41*t.g+.42*fine+.36*large;
   `,
       );
@@ -310,6 +318,7 @@ export function nature(scene, buildings) {
     let x = (r() - 0.5) * (i < 700 ? 600 : 2300),
       z = (r() - 0.5) * (i < 700 ? 580 : 2200);
     if (
+      (Math.abs(x) < 230 && Math.abs(z + 115) < 230) ||
       Math.abs(road(z) - x) < 9 ||
       Math.abs(z + 110) < 6 ||
       (Math.abs(x) < 12 && z > 0) ||
@@ -340,6 +349,7 @@ export function nature(scene, buildings) {
     let x = (r() - 0.5) * 390,
       z = (r() - 0.5) * 380,
       w = r() ** 4 * 2 + 0.1;
+    if (Math.abs(z + 115) < 230) continue;
     if (Math.abs(x - road(z)) < 4) w *= 0.1;
     put(
       stone,
@@ -356,7 +366,7 @@ export function nature(scene, buildings) {
   }
   for (let side of [-1, 1]) {
     for (let i = 0; i < 40; i++) {
-      let z = 111 - i * 3.6,
+      let z = 277 - i * 3.6,
         x = road(z) + side * 9,
         y = height(x, z);
       if (i % 13 < 3) continue;
@@ -383,6 +393,7 @@ export function nature(scene, buildings) {
   for (let i = 0; i < 25000; i++) {
     const x = (r() - 0.5) * 146,
       z = 83 + (r() - 0.5) * 153;
+    if (Math.abs(z + 115) < 230) continue;
     if (Math.abs(x - road(z)) < 4.1 + r() * 1.6) continue;
     const h = (0.15 + r() * 0.52) * (0.5 + noise(x * 0.28, z * 0.28)),
       y = height(x, z) - 0.115;

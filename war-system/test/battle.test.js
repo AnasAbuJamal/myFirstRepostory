@@ -4,7 +4,7 @@ import { Battle, supports } from "../src/battle.js";
 function tick(b, seconds) {
   for (let i = 0; i < seconds * 20; i++) b.step(0.05);
 }
-test("50,000 roster follows 500 squad leaders with unique local positions", () => {
+test("50,000 roster follows 500 companies with unique local positions", () => {
   let b = new Battle();
   assert.deepEqual(b.alive, [25000, 25000]);
   assert.equal(b.units.length, 500);

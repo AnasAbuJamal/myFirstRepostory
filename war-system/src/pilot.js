@@ -1,20 +1,9 @@
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
-import { floorAt, height, shore, clamp, river, bridges } from "./terrain.js";
-const names = {
-  foot: "Infantry",
-  tank: "Bastion",
-  apc: "Rook",
-  heli: "Heron",
-  jet: "Kestrel",
-  ship: "Tempest",
-};
+import { floorAt, clamp, shore, river } from "./terrain.js";
+import { obstacle, trace } from "./city.js";
 export function pilot(b, cam, scene, notice) {
-  let unit = null,
-    facing = 0,
-    next = 0,
-    recoil = 0,
-    hits = 0;
+  let unit = null;
   const gun = new T.Group();
   function shape(x, y, z, w, h, d, color) {
     const m = new T.Mesh(
@@ -51,239 +40,211 @@ export function pilot(b, cam, scene, notice) {
   scene.add(cam);
   gun.visible = false;
   function leave() {
-    if (unit) unit.player = false;
-    b.player = null;
-    unit = null;
+    b.player = unit = null;
+    b.local.clear();
     gun.visible = false;
+    cam.fov = 58;
+    cam.updateProjectionMatrix();
   }
-  function enter(kind, p) {
+  function blocked(x, z) {
+    return (
+      x > shore(z) - 45 ||
+      obstacle(b, x, z) ||
+      (Math.abs(x - river(z)) < 22 &&
+        !b.houses.some(
+          (h) => h.kind === "bridge" && h.hp && Math.abs(h.z - z) < 4.7,
+        )) ||
+      b.vehicles.some(
+        (v) => !v.alt && Math.abs(x - v.x) < 1.96 && Math.abs(z - v.z) < 2.6,
+      )
+    );
+  }
+  function enter(p) {
     leave();
-    let x = p.x + 5,
-      z = p.z + 155;
-    if (kind === "foot") {
-      unit = b.player = {
-        x,
-        z,
-        kind,
-        hp: 100,
-        ammo: 30,
-        fuel: 100,
-        alt: 0,
-        angle: 0,
-        player: true,
-      };
-    } else {
-      unit = b.vehicles
-        .filter((v) => v.kind === kind && !v.side && v.hp > 0)
-        .sort(
-          (a, c) => Math.hypot(a.x - x, a.z - z) - Math.hypot(c.x - x, c.z - z),
-        )[0];
-      if (!unit)
-        unit = b.vehicle(0, kind, kind === "ship" ? 1480 : x, z, { x, z });
-      unit.player = true;
-      unit.ammo = Math.max(unit.ammo, 10);
-      unit.fuel = Math.max(50, unit.fuel);
-      if (kind === "jet") {
-        unit.alt = 115;
-        unit.angle = 0;
-      }
-    }
-    facing = unit.angle;
-    next = b.time;
-    gun.visible = kind === "foot";
-    return {
-      yaw: facing,
-      pitch: kind === "foot" ? 0.04 : kind === "jet" ? 0.27 : 0.19,
+    let x = p.x + 1.2,
+      z = p.z + 49;
+    for (let k = 0; k < 45 && blocked(x, z); k++) z += 1;
+    unit = b.player = {
+      x,
+      z,
+      kind: "foot",
+      hp: 100,
+      eye: 1.65,
+      ammo: 30,
+      reserve: 120,
+      incoming: 0,
+      safe: b.time + 5,
+      ads: 0,
+      aim: false,
+      trigger: false,
+      tap: false,
+      kick: 0,
+      sway: 0,
+      auto: true,
+      ready: 0,
+      reload: 0,
+      hit: -1,
+      hurt: -1,
     };
+    gun.visible = true;
+    return { yaw: 0, pitch: 0.012 };
+  }
+  function reload() {
+    if (!unit || unit.reload || unit.ammo === 30 || !unit.reserve) return;
+    unit.reload = b.time + 2.05;
+    b.emit("reload", { x: unit.x, z: unit.z });
   }
   function move(dt, keys, yaw, pitch) {
-    if (!unit) return;
-    if (unit.hp <= 0) {
-      leave();
-      notice("Unit lost · deploy again");
+    const v = unit;
+    if (!v) return;
+    if (v.hp <= 0) {
+      notice("Infantry lost · Deploy to rejoin");
       return null;
     }
-    const v = unit,
-      foot = v.kind === "foot",
-      jet = v.kind === "jet";
+    if (v.reload && b.time >= v.reload) {
+      const n = Math.min(30 - v.ammo, v.reserve);
+      v.ammo += n;
+      v.reserve -= n;
+      v.reload = 0;
+      b.emit("reload", { x: v.x, z: v.z });
+    }
     let f = +keys.has("w") - keys.has("s"),
       side = +keys.has("d") - keys.has("a");
-    if (foot) facing = yaw;
-    else facing -= side * dt * (jet ? 0.85 : 1.45);
-    let speed = foot
-      ? keys.has("shift")
-        ? 8
-        : 4
-      : { tank: 14, apc: 22, jet: 83, heli: 42, ship: 19 }[v.kind];
-    if (jet) f = 0.68 + f * 0.3;
-    if (!v.fuel) f = 0;
-    if (v.alt)
-      v.alt = clamp(v.alt + (+keys.has("e") - keys.has("q")) * dt * 34, 6, 420);
-    const cruise = f * speed * dt,
-      strafe = foot ? side * dt * speed : 0;
+    const len = Math.hypot(f, side);
+    v.crouch = keys.has("control") || keys.has("c");
+    v.sprinting =
+      !v.crouch && keys.has("shift") && f > 0 && !v.aim && !v.reload;
+    v.moving = !!len;
+    const speed = v.sprinting ? 6.7 : v.crouch ? 1.65 : v.aim ? 2.1 : 3.65;
+    const travel = (dt * speed) / Math.max(1, len);
     const x = clamp(
-      v.x - Math.sin(facing) * cruise + Math.cos(facing) * strafe,
+      v.x + travel * (side * Math.cos(yaw) - f * Math.sin(yaw)),
       -2400,
       2400,
     );
     const z = clamp(
-      v.z - Math.cos(facing) * cruise - Math.sin(facing) * strafe,
+      v.z - travel * (side * Math.sin(yaw) + f * Math.cos(yaw)),
       -2400,
       2400,
     );
-    const onBridge = bridges.some(
-      (t) =>
-        Math.abs(t - z) < 5 &&
-        b.houses.some((h) => h.kind === "bridge" && h.z === t && h.hp > 0),
-    );
-    const blocked =
-      !v.alt &&
-      v.kind !== "ship" &&
-      (x > shore(z) - 45 ||
-        (Math.abs(x - river(z)) < 22 && !onBridge) ||
-        b.houses.some(
-          (h) =>
-            h.hp > 0 &&
-            h.kind !== "bridge" &&
-            Math.abs(h.x - x) < 6 &&
-            Math.abs(h.z - z) < (h.kind === "wall" ? 1 : 6),
-        ));
-    if (!blocked) {
-      v.x = v.kind === "ship" ? Math.max(shore(z) + 30, x) : x;
-      v.z = z;
-    }
-    if (!foot) v.fuel = Math.max(0, v.fuel - Math.abs(cruise) * 0.007);
-    if (foot && keys.has("r") && v.ammo < 30) {
-      v.ammo = 30;
-      next = b.time + 1.1;
-    }
-    v.angle = facing;
-    v.aim = yaw;
-    recoil *= Math.exp(-dt * 12);
+    if (!blocked(x, v.z)) v.x = x;
+    if (!blocked(v.x, z)) v.z = z;
+    const smooth = 1 - Math.exp(-dt * 14);
+    v.eye += ((v.crouch ? 1.01 : 1.66) - v.eye) * smooth;
+    v.ads += (+(v.aim && !v.reload) - v.ads) * smooth;
+    v.kick *= Math.exp(-dt * 7.4);
+    v.sway *= Math.exp(-dt * 9);
+    const load = v.reload
+      ? Math.sin(((v.reload - b.time) * Math.PI) / 2.05)
+      : 0;
+    const bob =
+      (1 - v.ads * 0.83) *
+      Math.sin(b.time * (v.sprinting ? 14 : 9)) *
+      (len ? 0.007 : 0.0018);
     gun.position.set(
-      0.215,
-      -0.239 +
-        recoil * 0.014 +
-        Math.sin(b.time * 9) * Math.min(0.006, Math.abs(cruise) * 0.1),
-      recoil * 0.052,
+      0.218 * (1 - v.ads),
+      -0.236 + 0.096 * v.ads + bob - load * 0.14 - v.sprinting * 0.11,
+      v.kick * 0.65,
     );
-    gun.rotation.set(recoil * 0.068, 0.189, 0);
-    flash.intensity = recoil * 2;
-    const behind = foot
-      ? 0
-      : jet
-        ? 35
-        : v.kind === "ship"
-          ? 63
-          : v.alt
-            ? 22
-            : 13;
-    const px = v.x + Math.sin(yaw) * behind,
-      pz = v.z + Math.cos(yaw) * behind;
-    let y =
-      (v.kind === "ship" ? -1 : floorAt(v.x, v.z)) +
-      v.alt +
-      (foot ? 1.74 : behind * 0.39 + 1.1);
+    gun.rotation.set(
+      v.kick * 0.8 - load * 0.68 - v.sprinting * 0.42,
+      0.177 * (1 - v.ads),
+      load * 0.68,
+    );
+    flash.intensity = v.ready - b.time > 0.077 ? 4 : 0;
+    cam.fov = 68 - 26 * v.ads + (v.sprinting ? 4 : 0);
+    cam.updateProjectionMatrix();
     return {
-      x: px,
-      z: pz,
-      y: Math.max(y, floorAt(px, pz) + 1.5),
-      yaw: foot ? yaw : yaw - side * dt * (jet ? 0.85 : 1.45),
-      pitch,
+      x: v.x,
+      z: v.z,
+      y: floorAt(v.x, v.z) + v.eye + bob * 0.72,
+      yaw: yaw + v.sway,
+      pitch: pitch - v.kick,
     };
   }
-  function shoot(target) {
-    if (!unit || b.time < next || b.truce > b.time) return;
+  function shoot() {
     const v = unit;
+    if (
+      !v ||
+      v.hp <= 0 ||
+      b.time + 1e-6 < v.ready ||
+      v.reload ||
+      v.sprinting ||
+      b.truce > b.time ||
+      b.win !== null
+    )
+      return false;
     if (!v.ammo) {
-      notice(v.kind === "foot" ? "R to reload" : "Call resupply nearby");
-      return;
+      notice(v.reserve ? "R to reload" : "Out of ammunition · Tab to Command");
+      return false;
     }
-    const dir = new T.Vector3();
-    cam.getWorldDirection(dir);
-    if (v.kind === "foot") {
-      let d = 290,
-        hit = null,
-        index = -1,
-        pt = {};
-      const test = (x, y, z, r) => {
-        const a = x - v.x,
-          f = y - cam.position.y,
-          l = z - v.z,
-          t = a * dir.x + f * dir.y + l * dir.z;
-        if (t < 0 || t > d) return false;
-        if (
-          (a - dir.x * t) ** 2 + (f - dir.y * t) ** 2 + (l - dir.z * t) ** 2 >
-          r * r
-        )
-          return false;
-        d = t;
-        return true;
-      };
-      for (const u of b.units)
-        if (u.side && u.n && Math.hypot(u.x - v.x, u.z - v.z) < 390) {
-          for (let j = u.i; j < u.i + 100; j++)
-            if (b.hp[j]) {
-              b.position(u, j, pt);
-              if (test(pt.x, height(pt.x, pt.z) + 1.15, pt.z, 1)) {
-                hit = u;
-                index = j;
-              }
-            }
-        }
-      for (const obj of b.vehicles)
-        if (
-          obj.side &&
-          obj.hp > 0 &&
-          test(obj.x, height(obj.x, obj.z) + obj.alt + 1.8, obj.z, 2.7)
-        ) {
-          hit = obj;
-          index = -1;
-        }
-      if (hit) {
-        if (index < 0) b.damageObject(hit, 14);
-        else b.hurt(hit, index, 55);
-        hits++;
-        notice("Hit confirmed");
-      }
-      b.emit("burst", {
-        x: v.x,
-        z: v.z,
-        tx: v.x + dir.x * d,
-        tz: v.z + dir.z * d,
-      });
-      next = b.time + 0.14;
-      recoil = 1;
-    } else {
-      if (!target) {
-        notice("Aim at the ground");
-        return;
-      }
-      b.fire(v, target, v.alt ? 1.45 : 1, 14, 169, v.alt ? "bomb" : "shell");
-      next = b.time + 2.1;
-    }
+    const d = cam.getWorldDirection(new T.Vector3());
+    const cone =
+      (0.012 - 0.011 * v.ads + (v.moving ? 0.013 : 0) + v.kick * 0.26) *
+      (v.crouch ? 0.65 : 1);
+    d.addScaledVector(
+      new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0),
+      cone * (b.rng() * 2 - 1),
+    );
+    d.y += cone * (b.rng() * 2 - 1);
+    d.normalize();
+    const { hit, distance } = trace(b, cam.position, d);
+    if (hit?.u?.side) {
+      const amount =
+        { head: 114, body: 53, legs: 32 }[hit.zone] *
+        clamp(1 - (distance - 65) / 480, 0.6, 1);
+      b.hurt(hit.u, hit.i, amount);
+      v.hit = b.time + 0.17;
+      v.kill = !b.hp[hit.i];
+      hit.u.contact = b.time + 8;
+    } else if (hit?.u) notice("Friendly · fire blocked");
+    const end = cam.position.clone().addScaledVector(d, distance);
+    b.emit("rifle", {
+      x: v.x,
+      z: v.z,
+      tx: end.x,
+      ty: end.y,
+      tz: end.z,
+      own: true,
+      impact: !hit?.u && distance < 320,
+    });
     v.ammo--;
+    v.ready = b.time + 0.105;
+    v.kick = Math.min(
+      0.093,
+      v.kick + (0.024 - 0.01 * v.ads) * (v.crouch ? 0.76 : 1),
+    );
+    v.sway += (b.rng() - 0.5) * 0.019;
+    flash.intensity = 4;
+    return true;
   }
   return {
     enter,
     leave,
     move,
     shoot,
+    reload,
     get unit() {
       return unit;
     },
     get stats() {
-      return unit
-        ? names[unit.kind].toUpperCase() +
-            "   /   HP " +
-            Math.ceil(unit.hp) +
-            "   /   AMMO " +
-            Math.floor(unit.ammo) +
-            (unit.kind === "foot"
-              ? "   /   R RELOAD"
-              : "   /   FUEL " + Math.ceil(unit.fuel) + "%") +
-            (unit.alt ? "   /   " + Math.round(unit.alt) + " M" : "")
-        : "";
+      const v = unit;
+      if (!v) return "";
+      return (
+        (v.reload
+          ? "RELOADING  " + (v.reload - b.time).toFixed(1) + "s"
+          : v.sprinting
+            ? "SPRINT"
+            : v.crouch
+              ? "CROUCHED"
+              : v.auto
+                ? "AUTO"
+                : "SEMI") +
+        "   /   " +
+        String(v.ammo).padStart(2, "0") +
+        "  |  " +
+        v.reserve
+      );
     },
   };
 }
