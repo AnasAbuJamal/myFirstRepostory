@@ -1,4 +1,4 @@
-import { height, random } from "./terrain.js";
+import { height, random, soldierFloor, surface } from "./terrain.js";
 // Detach the street plan from the battle seed so saves and the map always agree.
 export function district(b) {
   const r = random(609);
@@ -139,7 +139,8 @@ export function sight(b, a, c) {
     for (const v of b.vehicles) {
       if (Math.abs(v.x - a.x) > m + 5 || Math.abs(v.z - a.z) > m + 5) continue;
       if (
-        box(a, dir, m, v.x, height(v.x, v.z) + v.alt, v.z, 1.65, 2.4, 2.2) < m
+        box(a, dir, m, v.x, surface(b, v.x, v.z) + v.alt, v.z, 1.65, 2.4, 2.2) <
+        m
       )
         return false;
     }
@@ -154,7 +155,17 @@ export function trace(b, a, d, range = 320) {
     pt = {};
   for (const v of b.vehicles) {
     if (Math.abs(v.x - a.x) > m + 5 || Math.abs(v.z - a.z) > m + 5) continue;
-    let t = box(a, d, m, v.x, height(v.x, v.z) + v.alt, v.z, 1.65, 2.4, 2.2);
+    let t = box(
+      a,
+      d,
+      m,
+      v.x,
+      surface(b, v.x, v.z) + v.alt,
+      v.z,
+      1.65,
+      2.4,
+      2.2,
+    );
     if (t < m) {
       m = t;
       hit = { v };
@@ -167,7 +178,7 @@ export function trace(b, a, d, range = 320) {
       if (!b.hp[i] || b.inCare[i] === 2) continue;
       b.position(u, i, pt);
       if (Math.abs((pt.x - a.x) * d.z - (pt.z - a.z) * d.x) > 0.42) continue;
-      const y = height(pt.x, pt.z),
+      const y = soldierFloor(b, pt.x, pt.z),
         h = ducking(b, u, i) ? 1.19 : 1.52;
       const body = box(a, d, m, pt.x, y, pt.z, 0.255, 0.235, h);
       const head = box(a, d, m, pt.x, y + h, pt.z, 0.155, 0.155, 0.32);

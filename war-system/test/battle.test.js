@@ -55,7 +55,7 @@ test("armor travels to its rally point and invalid orders consume no charges", (
   let b = new Battle(),
     n = b.vehicles.length;
   assert.ok(!b.command(2, Infinity, 1));
-  assert.ok(!b.command(2, 0, -6100));
+  assert.ok(!b.command(2, 0, NaN));
   assert.ok(b.command(2, 730, 0));
   assert.equal(b.vehicles.length, n + 3);
   tick(b, 15);

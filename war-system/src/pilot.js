@@ -1,8 +1,8 @@
 import { xp, signal, fieldOrder, range, scopes } from "./command.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
-import { floorAt, clamp, shore, river } from "./terrain.js";
-import { obstacle, trace } from "./city.js";
+import { surface, clamp } from "./terrain.js";
+import { obstacle, trace, roof } from "./city.js";
 export function pilot(b, cam, scene, notice) {
   let unit = null;
   const rig = new T.Group(),
@@ -67,22 +67,18 @@ export function pilot(b, cam, scene, notice) {
   }
   function blocked(x, z) {
     return (
-      x > shore(z) - 45 ||
       obstacle(b, x, z) ||
-      (Math.abs(x - river(z)) < 22 &&
-        !b.houses.some(
-          (h) => h.kind === "bridge" && h.hp && Math.abs(h.z - z) < 4.7,
-        )) ||
       b.vehicles.some(
         (v) => !v.alt && Math.abs(x - v.x) < 1.96 && Math.abs(z - v.z) < 2.6,
       )
     );
   }
-  function enter(p) {
+  function enter(p, previous = null, exact = false) {
     leave();
-    let x = p.x + 1.2,
-      z = p.z + 49;
-    for (let k = 0; k < 45 && blocked(x, z); k++) z += 1;
+    let x = p.x + (exact ? 0 : 1.2),
+      z = p.z + (exact ? 0 : 49);
+    if (!exact || (previous && !previous.travel))
+      for (let k = 0; k < 45 && blocked(x, z); k++) z += 1;
     unit = b.player = {
       x,
       z,
@@ -117,16 +113,49 @@ export function pilot(b, cam, scene, notice) {
       hit: -1,
       hurt: -1,
     };
-    rifle.visible = true;
-    sidearm.visible = false;
-    gun.visible = true;
-    signal(b, "ready", "Vanguard  /  Radio check.", unit);
-    unit.reply = b.time + 3.5;
+    if (previous) {
+      Object.assign(unit, previous, { trigger: false, tap: false, aim: false });
+      if (!unit.travel && blocked(unit.x, unit.z)) {
+        unit.x = x;
+        unit.z = z;
+      }
+      if (unit.travel) b.player = null;
+    }
+    rifle.visible = unit.weapon === 0;
+    sidearm.visible = !rifle.visible;
+    gun.visible = !unit.travel;
+    if (!previous && !exact) {
+      signal(b, "ready", "Vanguard  /  Radio check.", unit);
+      unit.reply = b.time + 3.5;
+    }
     return { yaw: 0, pitch: 0.012 };
   }
   function act(key, yaw) {
     const v = unit;
     if (!v || v.hp <= 0 || v.vault || b.time < v.swap) return;
+    if (key === "u") {
+      if (v.travel && blocked(v.x, v.z)) {
+        notice("Move clear of cover to resume combat");
+        return;
+      }
+      v.travel = !v.travel;
+      v.aim = v.tap = v.trigger = v.cruise = v.sprinting = false;
+      v.lean = v.ads = v.kick = 0;
+      v.prone = false;
+      gun.visible = !v.travel;
+      b.player = v.travel ? null : v;
+      b.local.clear();
+      notice(
+        v.travel
+          ? "Travel · Shift for speed · G to auto-run"
+          : "Combat resumed",
+      );
+      return;
+    }
+    if (v.travel) {
+      if (key === "g") v.cruise = !v.cruise;
+      return;
+    }
     if (key === "f") {
       if (!fieldOrder(b))
         notice(
@@ -203,6 +232,7 @@ export function pilot(b, cam, scene, notice) {
   function reload() {
     if (
       !unit ||
+      unit.travel ||
       unit.reload ||
       unit.bandage ||
       unit.swap > b.time ||
@@ -241,6 +271,25 @@ export function pilot(b, cam, scene, notice) {
     }
     let f = +keys.has("w") - keys.has("s"),
       side = +keys.has("d") - keys.has("a");
+    if (v.travel) {
+      if (f < 0) v.cruise = false;
+      if (v.cruise) f = 1;
+      const speed = keys.has("shift") ? 48 : 14;
+      const step = (dt * speed) / Math.max(1, Math.hypot(f, side));
+      v.x += step * (side * Math.cos(yaw) - f * Math.sin(yaw));
+      v.z -= step * (side * Math.sin(yaw) + f * Math.cos(yaw));
+      v.speed = f || side ? speed : 0;
+      const h = obstacle(b, v.x, v.z, 1.3);
+      const y = Math.max(
+        surface(b, v.x, v.z) + 4.4,
+        h ? roof(h) + 2 : -Infinity,
+      );
+      v.lift = Math.max(y, (v.lift ?? y) - dt * 24);
+      cam.fov = 71;
+      cam.updateProjectionMatrix();
+      return { x: v.x, z: v.z, y: v.lift, yaw, pitch };
+    }
+    v.lift = null;
     const len = Math.hypot(f, side);
     if (keys.has("c") || keys.has("control")) v.prone = false;
     v.crouch = keys.has("control") || keys.has("c");
@@ -279,16 +328,8 @@ export function pilot(b, cam, scene, notice) {
                   ? 2.1
                   : 3.65) * (v.wound === "Leg" ? 0.57 : 1);
     const travel = (dt * speed) / Math.max(1, len);
-    const x = clamp(
-      v.x + travel * (side * Math.cos(yaw) - f * Math.sin(yaw)),
-      -6000,
-      6000,
-    );
-    const z = clamp(
-      v.z - travel * (side * Math.sin(yaw) + f * Math.cos(yaw)),
-      -6000,
-      6000,
-    );
+    const x = v.x + travel * (side * Math.cos(yaw) - f * Math.sin(yaw));
+    const z = v.z - travel * (side * Math.sin(yaw) + f * Math.cos(yaw));
     if (!blocked(x, v.z)) v.x = x;
     if (!blocked(v.x, z)) v.z = z;
     let lift = 0;
@@ -350,11 +391,13 @@ export function pilot(b, cam, scene, notice) {
     flash.intensity = v.ready - b.time > 0.077 ? 4 : 0;
     cam.fov = 68 - (v.weapon ? 15 : 26) * v.ads + (v.sprinting ? 4 : 0);
     cam.updateProjectionMatrix();
+    const ground = surface(b, v.x, v.z);
+    v.swimming = ground === -1;
     return {
       x: (v.viewX = v.x + Math.cos(yaw) * v.lean),
       z: (v.viewZ = v.z - Math.sin(yaw) * v.lean),
       roll: -v.lean * 0.31,
-      y: floorAt(v.x, v.z) + v.eye + lift + bob * 0.72,
+      y: ground + (v.swimming ? 0.71 : v.eye) + lift + bob * 0.72,
       yaw: yaw + v.sway,
       pitch: pitch - v.kick + Math.sin(b.time * 13) * v.shock * 0.009,
     };
@@ -363,6 +406,7 @@ export function pilot(b, cam, scene, notice) {
     const v = unit;
     if (
       !v ||
+      v.travel ||
       v.hp <= 0 ||
       b.time + 1e-6 < v.ready ||
       v.reload ||
@@ -439,6 +483,14 @@ export function pilot(b, cam, scene, notice) {
     get stats() {
       const v = unit;
       if (!v) return "";
+      if (v.travel)
+        return (
+          (v.cruise ? "AUTO-RUN" : "TRAVEL") +
+          "   /   " +
+          (v.speed || 0) +
+          " M/S"
+        );
+      if (v.swimming) return "SWIM   /   " + v.ammo + " | " + v.reserve;
       return (
         (v.weapon ? "P12  " : "AR30  ") +
         (v.vault

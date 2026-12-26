@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import kit from "../art/kit.glb";
 import { height, put, instances } from "./land.js";
 import { random } from "./battle.js";
-import { floorAt } from "./terrain.js";
+import { soldierFloor, surface } from "./terrain.js";
 export async function models() {
   const { scene } = await new GLTFLoader().parseAsync(
     kit.buffer.slice(kit.byteOffset, kit.byteOffset + kit.byteLength),
@@ -578,7 +578,7 @@ export function army(scene, b, kit) {
           ? -1
           : v.alt
             ? Math.max(-1, height(x, z)) + v.alt
-            : floorAt(x, z) + 0.05,
+            : surface(b, x, z) + 0.05,
         z,
       );
       const pitch =
@@ -651,7 +651,7 @@ export function army(scene, b, kit) {
         if (b.hp[i] === 0 || b.inCare[i] === 2) continue;
         b.position(u, i, pt);
         const { x, z } = pt,
-          y = height(x, z);
+          y = soldierFloor(b, x, z);
         const d2 =
           (x - cam.position.x) ** 2 +
           (z - cam.position.z) ** 2 +

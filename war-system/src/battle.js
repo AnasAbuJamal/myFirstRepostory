@@ -18,7 +18,8 @@ import {
   noise,
   height,
   river,
-  shore,
+  surface,
+  soldierFloor,
   bridges,
   sectors,
 } from "./terrain.js";
@@ -282,7 +283,13 @@ export class Battle {
   }
   get phase() {
     return ["Contact", "Breakthrough", "Counterattack", "Last stand"][
-      Math.min(3, Math.floor((this.time * 4) / this.limit))
+      Math.min(
+        3,
+        Math.floor(
+          ((this.endless ? this.time % this.limit : this.time) * 4) /
+            this.limit,
+        ),
+      )
     ];
   }
   get bridgeUp() {
@@ -350,6 +357,22 @@ export class Battle {
         x: u.call.x + Math.sin(u.phase) * 35,
         z: u.call.z + Math.cos(u.phase) * 35,
       };
+    // Manual routes persist across AI rotations. The lead company is on the pin.
+    if (command.destination) {
+      const q = command.destination;
+      const lateral =
+        (q.whole ? command.lane * 370 : 0) +
+        (u.company ? u.flank - command.lane * 370 : 0);
+      const depth = u.company * 290;
+      u.goal = {
+        x: q.x + q.cos * lateral - q.sin * depth,
+        z: q.z + q.sin * lateral + q.cos * depth,
+      };
+      u.state = "Advance";
+    } else if (u.halt) {
+      u.goal = { ...u.halt };
+      u.state = "Hold";
+    }
     u.update = t + 6 + this.rng() * 4;
   }
   // Teams move on separate paths around their company. Ten soldiers share a path,
@@ -445,11 +468,68 @@ export class Battle {
           else z = h.z + Math.sign(dz || 1) * (l + 0.33);
         }
       }
-    if (Math.abs(x - river(z)) < 24)
-      x = river(z) + Math.sign(x - river(z) || 1) * 26;
     out.x = x;
     out.z = z;
     return out;
+  }
+  march(id, bn, x, z, heading = null) {
+    const p = this.points[id],
+      div = this.divisions[id];
+    if (
+      !p ||
+      this.win !== null ||
+      !Number.isFinite(x + z) ||
+      !Number.isInteger(bn) ||
+      bn < -1 ||
+      bn >= div.battalions.length
+    )
+      return false;
+    const whole = bn === -1;
+    const group = this.units.filter(
+      (u) => u.division === id && (whole || u.bn === bn),
+    );
+    const lead = group.find((u) => u.n);
+    if (!lead) return false;
+    const bearing = heading ?? Math.atan2(x - lead.x, lead.z - z);
+    if (whole) {
+      p.order = "Advance";
+      for (const v of this.vehicles) {
+        if (
+          v.side ||
+          v.hp <= 0 ||
+          !["apc", "tank"].includes(v.kind) ||
+          (v.assigned ?? this.closest(v).id) !== id
+        )
+          continue;
+        v.assigned = id;
+        v.goal = { x: x + this.rng() * 130 - 65, z: z + this.rng() * 76 - 38 };
+      }
+    }
+    div.battalions.forEach((c, i) => {
+      if (whole || i === bn) {
+        c.destination = {
+          x,
+          z,
+          whole,
+          cos: Math.cos(bearing),
+          sin: Math.sin(bearing),
+        };
+        c.order = whole ? "Auto" : "Advance";
+      }
+    });
+    for (const u of group) {
+      u.halt = null;
+      this.route(u);
+    }
+    this.report(
+      (whole ? p.name : div.battalions[bn].name) +
+        " · March " +
+        (dist(lead, { x, z }) / 1000).toFixed(1) +
+        " km",
+      "order",
+    );
+    signal(this, "copy", div.commander + "  /  Route confirmed.", p);
+    return true;
   }
   order(id, action, bn = -1) {
     const p = this.points[id];
@@ -460,8 +540,35 @@ export class Battle {
     )
       return false;
     const div = this.divisions[id];
+    if (!Number.isInteger(bn) || bn < -1 || bn >= div.battalions.length)
+      return false;
+    if (action === "Advance") {
+      const c = div.battalions[Math.max(0, bn)];
+      const q = c.destination;
+      const lead = this.units.find(
+        (u) => u.division === id && u.bn === Math.max(0, bn) && u.n,
+      );
+      const start = q || lead?.halt || p.posts[Math.max(0, bn)];
+      return this.march(
+        id,
+        bn,
+        start.x + (q?.sin || 0) * 500,
+        start.z - (q?.cos ?? 1) * 500,
+        q ? Math.atan2(q.sin, q.cos) : 0,
+      );
+    }
+    for (const u of this.units)
+      if (u.division === id && (bn === -1 || u.bn === bn)) {
+        const c = div.battalions[u.bn];
+        u.halt =
+          action === "Hold" && (u.halt || c.destination)
+            ? { x: u.x, z: u.z }
+            : null;
+      }
+    div.battalions.forEach((c, i) => {
+      if (bn === -1 || bn === i) c.destination = null;
+    });
     if (bn !== -1) {
-      if (!Number.isInteger(bn) || !div.battalions[bn]) return false;
       div.battalions[bn].order = action;
       for (const u of this.units)
         if (u.division === id && u.bn === bn) this.route(u);
@@ -483,13 +590,16 @@ export class Battle {
         v.hp > 0 &&
         !v.player &&
         ["apc", "tank"].includes(v.kind) &&
-        this.closest(v).id === id
+        (v.assigned ?? this.closest(v).id) === id
       ) {
+        if (v.assigned === id && action === "Hold") {
+          v.goal = { x: v.x, z: v.z };
+          continue;
+        }
+        delete v.assigned;
         v.goal = {
           x: p.x + this.rng() * 158 - 79,
-          z:
-            p.z +
-            (action === "Withdraw" ? 420 : action === "Advance" ? -72 : 91),
+          z: p.z + (action === "Withdraw" ? 420 : 91),
         };
       }
     this.report(p.name + " · " + action, "order");
@@ -564,11 +674,10 @@ export class Battle {
     if (
       !this.available(id) ||
       !Number.isFinite(x + z) ||
-      Math.max(Math.abs(x), Math.abs(z)) > 6000 ||
       this.truce > this.time
     )
       return false;
-    if ((id === 2 || id === 3) && x > shore(z) - 55) return false;
+    if (id === 2 && surface(this, x, z) === -1) return false;
     this.cool[id] = this.time + supports[id].delay;
     this.stock -= supports[id].cost;
     let p = this.closest({ x, z }),
@@ -595,7 +704,7 @@ export class Battle {
           0,
           k ? "tank" : "apc",
           x + 16 * k,
-          Math.min(6000, z + 135),
+          z + 135,
           { x: x + 16 * k, z },
           10,
         );
@@ -698,7 +807,9 @@ export class Battle {
         {
           x: this.player.x,
           z: this.player.z,
-          y: height(this.player.x, this.player.z) + this.player.eye,
+          y:
+            surface(this, this.player.x, this.player.z) +
+            (this.player.swimming ? 0.71 : this.player.eye),
         },
       );
     for (let u of this.units) {
@@ -778,7 +889,12 @@ export class Battle {
               break;
             }
       }
-    if (this.tick % 360 === 0) {
+    if (
+      this.tick % 360 === 0 &&
+      (!this.endless ||
+        (this.vehicles.filter((v) => v.hp > 0).length < 110 &&
+          this.vehicles.length < 440))
+    ) {
       for (let s = 0; s < 2; s++) {
         let p = this.points[s ? this.mission : Math.floor(r() * 5)];
         this.vehicle(
@@ -852,8 +968,8 @@ export class Battle {
           continue;
         const a = this.position(u, shooter, {}),
           c = this.position(enemy, i, {});
-        a.y = height(a.x, a.z) + 1.5;
-        c.y = height(c.x, c.z) + 1.2;
+        a.y = soldierFloor(this, a.x, a.z) + 1.5;
+        c.y = soldierFloor(this, c.x, c.z) + 1.2;
         if (!sight(this, a, c)) continue;
         this.hurt(
           enemy,
@@ -954,7 +1070,7 @@ export class Battle {
         target = this.nearest({ side, x: p.x, z: p.z }, 1200);
       if (target) this.fly(side, target, 4, r() < 0.5 ? "jet" : "bomber", true);
     }
-    if (this.tick >= this.limit * 4) this.finish();
+    if (!this.endless && this.tick >= this.limit * 4) this.finish();
   }
   finish(
     reason = "Time elapsed",
@@ -1007,7 +1123,6 @@ export class Battle {
         u.x += (u.goal.x - u.x) * s;
         u.z += (u.goal.z - u.z) * s;
         if (!u.alt && u.kind !== "ship") {
-          u.x = Math.min(u.x, shore(u.z) - 60);
           if (u.kind) {
             const nearby = this.blocks.get(
               Math.floor(u.x / 48) + 128 * Math.floor(u.z / 48),

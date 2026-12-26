@@ -1,6 +1,6 @@
 import { injure, signal, range } from "./command.js";
 import { obstacle, sight, ducking } from "./city.js";
-import { height, clamp } from "./terrain.js";
+import { surface, soldierFloor, clamp } from "./terrain.js";
 
 // Switch to individual steering in the playable neighborhood. Keep this cache
 // transient. Campaign saves happen outside Deploy at the strategic scale.
@@ -157,7 +157,7 @@ export function localAI(b) {
   if (!candidates.length) return;
   const target = {
     x: p.viewX ?? p.x,
-    y: height(p.x, p.z) + p.eye - 0.12,
+    y: surface(b, p.x, p.z) + (p.swimming ? 0.71 : p.eye) - 0.12,
     z: p.viewZ ?? p.z,
   };
   candidates.sort((a, b) => a.d - b.d);
@@ -166,7 +166,7 @@ export function localAI(b) {
     const a = {
       x: s.px,
       z: s.pz,
-      y: height(s.px, s.pz) + (ducking(b, s.u, s.i) ? 1.12 : 1.48),
+      y: soldierFloor(b, s.px, s.pz) + (ducking(b, s.u, s.i) ? 1.12 : 1.48),
     };
     if (!sight(b, a, target)) continue;
     s.cool = t + 2.4;

@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
     />
-    <title>LumenVale • Ashen Pass</title>
+    <title>LumenVale • Open Frontier</title>
     <!-- styles -->
   </head>
   <body class="command">
@@ -86,7 +86,7 @@
             ><b id="blue">25,000</b><i><u id="bscore"></u></i>
           </div>
           <div class="timer">
-            <b id="timer">35:00</b><small id="phase">CONTACT</small>
+            <b id="timer">00:00</b><small id="phase">CONTACT</small>
           </div>
           <div class="army red">
             <span>DOMINION<small id="points1"></small></span
@@ -98,7 +98,10 @@
             id="atlas"
             aria-label="Tactical map. Select a sector or click to issue support orders."
           ></canvas>
-          <div id="mapstamp"><i></i>12 KM × 12 KM</div>
+          <div id="mapstamp">
+            <i></i><span id="location">OPEN FRONTIER</span
+            ><span class="jumpHint">SHIFT + CLICK TO TRAVEL</span>
+          </div>
           <div class="compass">
             N<svg viewBox="0 0 32 30">
               <path d="M16 2L26 28L16 22L6 28Z" fill="#e5f2f6" />
@@ -221,12 +224,16 @@
               <b id="health"></b><i><u id="vital"></u></i
               ><i><u id="endurance"></u></i>
             </div>
+            <div class="combat" id="travelHelp">
+              <b>WASD</b> Move　<b>SHIFT</b> Boost　<b>G</b> Auto-run　<b>U</b>
+              Combat　<b>TAB</b> Command
+            </div>
             <div class="combat" id="help">
               <b>TAB</b> HQ　<b>1/2</b> Weapon　<b>Q/E</b> Lean　<b>C/Z</b> Low
               / Prone　<b>SPACE</b> Climb　<b>R</b> Reload　<b>X</b> Treat　<b
                 >I</b
               >
-              Inspect　<b>P</b> Pause
+              Inspect　<b>U</b> Travel　<b>P</b> Pause
             </div>
           </div>
           <button id="expand" title="Open field view">
@@ -235,6 +242,7 @@
               <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
             </svg>
           </button>
+          <button id="resumeWalk" hidden>Return to position</button>
           <div id="camlabel">CAM 03 &nbsp; / &nbsp; ASHEN PASS</div>
         </div>
         <section id="sector">
@@ -260,10 +268,14 @@
             <span id="readiness"></span><span id="postCount"></span>
           </div>
           <div id="orders">
-            <button>Advance</button><button>Hold</button
-            ><button>Withdraw</button>
+            <button title="Extend the route by 500 metres">Advance</button
+            ><button>Hold</button><button>Withdraw</button>
           </div>
-          <button id="auto">Automatic command</button>
+          <div id="routes">
+            <button id="march" title="Select a destination on the map">
+              March to</button
+            ><button id="auto">Automatic</button>
+          </div>
         </section>
         <section id="radio">
           <div class="section-label">
@@ -298,14 +310,16 @@
       <h2 id="title">Battle settings</h2>
       <p>
         Hold the five sectors to score. The priority sector earns double and
-        changes every three minutes. Lead when time expires to win.
+        changes every three minutes. Open-ended battles run until peace or
+        surrender. Lead on points to win a timed battle.
       </p>
       <div id="points"></div>
       <div class="row">
-        <label for="duration">Minutes on restart</label
+        <label for="duration">Duration on restart</label
         ><select id="duration">
+          <option value="open" selected>Open-ended</option>
           <option>30</option>
-          <option selected>35</option>
+          <option>35</option>
           <option>45</option>
           <option>60</option>
         </select>
@@ -349,7 +363,13 @@
         Hold Shift to sprint or C to crouch. Z toggles prone. Q and E lean.
         Space climbs low walls. Use 1 and 2 for weapons, I to inspect, X for
         first aid and F for field orders. P pauses. Tab or Esc returns to
-        Command.
+        Command. Return to position resumes your soldier.
+      </p>
+      <p>
+        U toggles travel. Cross water and obstacles without fighting. Hold Shift
+        for speed or press G for auto-run. Shift-click the map to travel
+        anywhere. March to sets a destination for the selected formation.
+        Advance extends it by 500 m.
       </p>
       <p>
         In Field, move with WASD. Hold Shift for speed. Drag to look, scroll to

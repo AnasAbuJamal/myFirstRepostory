@@ -1,6 +1,6 @@
-# LumenVale | Ashen Pass • Five Fronts
+# LumenVale | Ashen Pass • Open Frontier
 
-Command a force across a 12 × 12 km theater, or join a single post on foot. One simulation runs in Command, Field and Deploy. This standalone HTML, CSS and JavaScript module uses Three.js r180, an original Blender kit and offline audio.
+Lead a division beyond the five fronts, or deploy as infantry and keep walking past the original 6 km boundary. The tactical map and ground now follow your journey. One simulation runs in Command, Field and Deploy. This standalone HTML, CSS and JavaScript module uses Three.js r180, an original Blender kit and offline audio.
 
 ![Command map](preview/command.jpg)
 
@@ -14,12 +14,24 @@ npm test
 npm run build
 ~~~
 
-Open **Ashen-Pass.html** in a desktop WebGL 2 browser with hardware acceleration. The build embeds the models, code, voices and fonts. M enables sound. Try Balanced or Low quality on slower GPUs. Restart offers 5,000, 20,000 or 50,000 soldiers and a choice of 30, 35, 45 or 60 simulation minutes. The default is 35 minutes. Scores cannot end a battle early. Peace and surrender can.
+Open **Ashen-Pass.html** in a desktop WebGL 2 browser with hardware acceleration. The build embeds the models, code, voices and fonts. M enables sound. Try Balanced or Low quality on slower GPUs. A fresh game starts with 50,000 soldiers and an open-ended clock that shows elapsed time. Peace or surrender ends that battle. Settings also offers 5,000 and 20,000 soldiers and timed battles of 30, 35, 45 or 60 minutes on restart. The higher score wins when the countdown ends.
+
+## Leave the pass
+
+In Command, drag the map in any direction and **Shift-click** a point to travel there immediately. On foot, press **U** to travel over walls and water. Use **G** for auto-run and hold **Shift** to boost from 14 to 48 m/s. Press S to stop auto-run. Press U again on clear ground or water to resume combat. Travel mode temporarily removes your soldier from combat and post capture. The rest of the war continues. Regular infantry swim automatically, even if a bridge has been destroyed.
+
+Press **Tab** for Command, then **Return to position** in the live feed to continue with your health, equipment and heading. **Deploy** starts a fresh soldier at a post. Press **H** in Command or Field to find Ashen Pass again.
+
+To take a formation with you, choose a division or battalion, click **March to**, then click its destination. The line shows the route from the lead company. The compass points to the selected battalion's destination in Deploy. Each **Advance** extends the route another 500 m. An initial Advance heads north from the selected post. **Hold** stops a march at the current location. **Automatic** releases the custom route. A whole-division march includes assigned tanks and APCs subject to fuel and collision rules. Troops remain in the simulation while you travel and take time to reach their destinations.
+
+| A division on the move | Beyond the eastern shore |
+| --- | --- |
+| ![Command route](preview/route.jpg) | ![Travel mode](preview/frontier.jpg) |
 
 ## First orders
 
 1. Select a sector A–E. Zoom in to see five posts, friendly and hostile field hospitals and individual troop positions. Cyan marks friendly forces, red marks hostile forces and amber marks contested positions. The overview samples soldiers and shows selected unit symbols.
-2. Choose the division or a battalion in Sector Command. Issue Advance, Hold or Withdraw. A new division order clears subordinate overrides. Automatic command restores inheritance for that battalion. Select Cobalt at Ashen Pass to fight at the eastern post instead of the central boulevard.
+2. Choose the division or a battalion in Sector Command. Issue Advance, Hold or Withdraw. A new division order clears subordinate overrides. Automatic restores inherited orders for that battalion. Select Cobalt at Ashen Pass to fight at the eastern post instead of the central boulevard.
 3. Click Deploy for infantry. Cyan diamonds identify nearby allies. Green plus signs identify medics. The gold arrow points toward the post. Standing within 55 metres contributes capture pressure. There are five seconds of entry protection. Aircraft, armor and ships remain under AI control.
 4. Click the rank in the header to inspect the service record. Experience comes from securing sectors, defending posts on foot, hits and victory. The command desk stays available at every rank.
 
@@ -50,7 +62,7 @@ The rifle and sidearm have separate magazines and reserves. Leaning changes the 
 | Colonel | 705 | Battalion |
 | General | 1,025 | Army advances on assigned fronts |
 
-Orders last 32 seconds with a 20-second cooldown. Small groups converge on the call location through local steering. Company and battalion calls change destinations. A general sends units toward their own sectors. Emergency withdrawals can override field orders.
+Radio orders issued with F last 32 seconds with a 20-second cooldown. Small groups converge on the call location through local steering. Company and battalion calls change destinations. A general sends units toward their own sectors. Emergency withdrawals can override field orders. A waypoint set in Command takes precedence over local field orders and automatic rotations until changed or released.
 
 ## Battle and logistics
 
@@ -62,7 +74,7 @@ Control earns one point per second per sector. The priority sector pays double a
 
 ## Persistence and integration
 
-Campaign → Save battle writes a manual snapshot to the lv.ashen.4 browser slot. Load it in the same browser profile and file location. Earlier save formats remain separate. A snapshot restores the simulation in Command. Temporary particles, the deployed avatar and local steering caches are excluded.
+Campaign → Save battle writes a manual snapshot to the lv.ashen.4 browser slot. Load it in the same browser profile and file location. Earlier save formats remain separate. A snapshot restores the simulation in Command. It keeps march destinations and the last living soldier returned to Command, including their travel mode. Temporary particles and local steering caches are excluded.
 
 At the end of a battle, Continue campaign carries the service record, alliance, control of sectors and posts, structural damage, remaining power outages, up to 240 wrecks and 3,200 recent craters forward with fresh armies. New battle starts fresh. The last completed campaign remains accessible from Campaign. Both features require browser storage.
 
@@ -73,6 +85,8 @@ import { Battle } from './src/battle.js'
 import { applyWorld, settle, worldState } from './src/world.js'
 const battle = new Battle(50000, 77, 35)
 battle.order(2, 'Hold')
+battle.endless = true
+battle.march(2, 1, 9400, -8000)
 battle.order(2, 'Advance', 1)
 battle.command(5, 0, -115)
 battle.step(0.05)
@@ -85,19 +99,23 @@ if (battle.win !== null) {
 }
 ~~~
 
-X is east, negative Z is north and Y is up. Units are metres and seconds. Use one simulation owner and drain events after stepping. src/main.js connects the UI, renderer and controls. src/battle.js and src/command.js handle operations. src/infantry.js steers nearby soldiers. src/city.js supplies cover and shot intersections. src/terrain.js, src/map.js and src/land.js define terrain, tracking and environment. src/army.js loads the Blender meshes. src/pilot.js controls the player. src/effects.js, src/smoke.js, src/audio.js and src/voices.js supply effects and audio. src/campaign.js manages snapshots.
+X is east, negative Z is north and Y is up. Units are metres and seconds. Use one simulation owner and drain events after stepping. src/main.js connects the UI, renderer and controls. src/battle.js and src/command.js handle operations. src/infantry.js steers nearby soldiers. src/city.js supplies cover and shot intersections. src/terrain.js, src/frontier.js, src/map.js and src/land.js provide surface queries, terrain streaming, the tactical map and lighting. src/army.js loads the Blender meshes. src/pilot.js controls the player. src/effects.js, src/smoke.js, src/audio.js and src/voices.js supply effects and audio. src/campaign.js manages snapshots.
 
 The editable source is art/Vehicles.blend and the runtime model is art/kit.glb. With Blender 4.3 available, npm run art regenerates both from art/build.py and overwrites manual changes. The original spoken cues were rendered with meSpeak 2.0.2. Only the audio output is embedded. Three.js and font licenses are bundled with the build.
 
 ## Views
 
-| [Previous deployment](https://github.com/AnasAbuJamal/myFirstRepostory/blob/8ceb82d2faa3b2e43cd2fb46784c4c3d4cae88a1/war-system/preview/foot.jpg) | Five Fronts |
+| [Previous deployment](https://github.com/AnasAbuJamal/myFirstRepostory/blob/8ceb82d2faa3b2e43cd2fb46784c4c3d4cae88a1/war-system/preview/foot.jpg) | Open Frontier |
 | --- | --- |
 | ![Infantry view](preview/foot.jpg) | ![Leaning with a sidearm](preview/sidearm.jpg) |
 | ![Aiming](preview/aim.jpg) | ![Field camera](preview/field.jpg) |
 | ![Service record](preview/service.jpg) | ![Night lighting](preview/night.jpg) |
 
 ## Scale and limits
+
+The renderer keeps a 9 × 9 grid of terrain tiles around the camera, varying resolution with distance and altitude. The tactical map has its own bounded survey cache. Returning to a tile rebuilds its terrain, vegetation and saved craters. There is no fixed travel wall. Extremely large coordinates can still lose rendering precision. Fast jumps can briefly pause while new tiles are generated.
+
+The five scored sectors, named cities, hospitals and original AI fronts remain in the central region. New terrain adds highlands, trees, rocks, grass and a second coast. Crossing the water uses a surface-height model. Route lines show direct orders. They do not promise a navigable road or a fuel source. Outlying regions have no automatic city or enemy spawner.
 
 The AI uses a 320-metre spatial index and schedules decisions for groups. Near the player, within 151 metres, individual soldiers steer around obstacles and one another. Distant soldiers share formation decisions and use individual offsets. Casualty, medical and capture systems are approximations. Steering can stall or clip on complex geometry. Explosions modify the visible terrain while movement uses base elevation. This is one single-player theater with closed building interiors and open arcades. Frame rate depends on hardware.
 
@@ -112,4 +130,4 @@ Run **node test/density.mjs** to sample the 50,000-person simulation with seed 7
 | 20 | 867 | 2,444 | 189 | 97 |
 | 35 | 860 | 2,483 | 257 | 118 |
 
-The previous version is commit 8ceb82d. Individual outcomes vary by seed and player orders.
+This table records the Five Fronts benchmark against commit 8ceb82d. Individual outcomes vary by seed and player orders.

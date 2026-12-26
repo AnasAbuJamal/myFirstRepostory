@@ -40,12 +40,31 @@ function raw(x, z) {
 
 export const shore = (z) =>
   5140 + 80 * Math.sin(z * 0.006) + 35 * Math.cos(z * 0.017);
+export const eastBank = (z) =>
+  6910 + 140 * Math.sin(0.0018 * z) + 31 * Math.cos(0.007 * z);
 export const river = (z) =>
   -2930 + 63 * Math.sin(z * 0.005) + 34 * Math.cos(z * 0.012);
 export const bridges = [-3620, -1850, -606, 22, 636, 1850, 3620];
+// Rotated, warped octaves reduce the appearance of a square noise grid on the survey.
+function uplands(x, z) {
+  const a = x * 0.00094 + noise(x * 0.0014, z * 0.0014) * 0.56;
+  const f = z * 0.00094 + noise(x * 0.0016 + 45, z * 0.0016) * 0.55;
+  const ridge =
+    1 - Math.abs(2 * noise(a * 0.88 + f * 0.48, f * 0.88 - a * 0.48) - 1);
+  return (
+    ridge ** 3 * 106 +
+    noise(a * 2.77 - f * 0.64, f * 2.77 + a * 0.64) * 27 +
+    noise(a * 5.2 + f * 4.1, f * 5.2 - a * 4.1) * 11 +
+    noise(x * 0.022, z * 0.022) * 2.6
+  );
+}
 export function height(x, z) {
   const water = x - shore(z);
-  if (water > 22) return -9;
+  if (water > 22) {
+    const coast = x - eastBank(z);
+    if (coast < 0) return -9;
+    return mix(-9, 12 + uplands(x, z), smooth(clamp(coast / 185, 0, 1)));
+  }
   const channel = Math.abs(x - river(z));
   let y = raw(x, z);
   // Blend the high-frequency hills into rolling terrain outside the pass.
@@ -55,6 +74,10 @@ export function height(x, z) {
     11 + noise(x * 0.00145, z * 0.0018) * 47 + noise(x * 0.005, z * 0.005) * 6,
     out,
   );
+  const far = smooth(
+    clamp((Math.max(Math.abs(x), Math.abs(z)) - 4700) / 2700, 0, 1),
+  );
+  if (far) y += far * uplands(x, z);
   if (x > 3630)
     y = mix(
       y,
@@ -68,7 +91,18 @@ export function height(x, z) {
 export function floorAt(x, z) {
   if (Math.abs(x - river(z)) < 52 && bridges.some((a) => Math.abs(z - a) < 6))
     return 5;
-  return Math.max(x > shore(z) - 30 ? -1 : -100, height(x, z));
+  return Math.max(-1, height(x, z));
+}
+export function surface(b, x, z) {
+  const y = height(x, z);
+  if (
+    Math.abs(x - river(z)) < 58 &&
+    b.houses.some(
+      (h) => h.kind === "bridge" && h.hp > 0 && Math.abs(h.z - z) < 5.3,
+    )
+  )
+    return 5;
+  return Math.max(y, -1);
 }
 export const sectors = [
   { x: -3910, z: 420, name: "Pine Ridge", control: 1 },
@@ -77,3 +111,8 @@ export const sectors = [
   { x: 1930, z: 610, name: "Ironworks", control: 1 },
   { x: 3880, z: -455, name: "Port Azure", control: -1 },
 ];
+
+export function soldierFloor(b, x, z) {
+  const h = surface(b, x, z);
+  return h === -1 ? -2.02 : h;
+}

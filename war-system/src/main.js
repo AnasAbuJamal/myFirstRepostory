@@ -33,6 +33,8 @@ const b =
       ? +params.get("duration")
       : 35,
   );
+b.endless ??= !params.has("duration") || params.get("duration") === "open";
+let plotting = false;
 let carry = false;
 try {
   carry = sessionStorage.getItem("lv.next") === "yes";
@@ -82,6 +84,7 @@ function notice(msg) {
   noticeTime = performance.now() + 2200;
 }
 function select(i) {
+  plotting = false;
   selected = i === selected || !b.available(i) ? -1 : i;
   document.body.classList.toggle("aim", selected >= 0);
   noticeTime = 0;
@@ -97,13 +100,23 @@ function target(x, z) {
     notice(name + " dispatched");
   } else notice("Order unavailable here");
 }
-function point(a, f, mini = false) {
+function point(a, f, mini = false, jump = false) {
+  if (!Number.isFinite(a + f)) return;
+  if (plotting) {
+    const bn =
+      $("chain").dataset.id === String(active) ? +$("chain").value : -1;
+    if (b.march(active, bn, a, f)) notice("Route set · Hold stops the march");
+    plotting = false;
+    return;
+  }
   if (selected >= 0) {
     target(a, f);
     return;
   }
-  a = clamp(a, -6000, 6000);
-  f = clamp(f, -6000, 5900);
+  if (jump) {
+    deploy({ x: a, z: f });
+    return;
+  }
   if (mini) {
     driver.leave();
     x = a;
@@ -186,8 +199,28 @@ function switchView(isCommand) {
     if (document.pointerLockElement === view) document.exitPointerLock();
   }
   if (isCommand && driver.unit) {
+    document.body.classList.remove("travel");
+    const v = driver.unit;
+    b.lastFoot =
+      v.hp > 0
+        ? {
+            unit: { ...v },
+            yaw,
+            pitch,
+            active,
+            deployment,
+            choice: +$("chain").value,
+          }
+        : null;
+    if (b.lastFoot) {
+      x = v.x;
+      z = v.z;
+      alt = 27;
+      pitch = 0.31;
+      atlas.center(v);
+      $("camlabel").textContent = "LAST POSITION";
+    } else focus();
     driver.leave();
-    focus();
   }
   command = isCommand;
   drag = null;
@@ -208,7 +241,14 @@ function mode() {
     : "FIELD VIEW";
 }
 function hud(now) {
-  $("timer").textContent = clock(Math.ceil(Math.max(0, b.limit - b.time)));
+  const timeText = b.endless
+    ? clock(Math.floor(b.time))
+    : clock(Math.ceil(Math.max(0, b.limit - b.time)));
+  $("timer").textContent = timeText;
+  $("timer").title = b.endless ? "Elapsed time · Open-ended" : "Time remaining";
+  $("resumeWalk").hidden = !b.lastFoot;
+  $("march").textContent = plotting ? "Cancel" : "March to";
+  $("march").classList.toggle("active", plotting);
   $("phase").textContent = b.truce > b.time ? "Ceasefire" : b.phase;
   ["blue", "red"].forEach((id, i) => {
     $(id).textContent = format(b.alive[i]);
@@ -344,7 +384,7 @@ function hud(now) {
     });
   $("telemetry").textContent =
     driver.stats ||
-    clock(Math.ceil(Math.max(0, b.limit - b.time))) +
+    timeText +
       "  /  " +
       format(b.score[0]) +
       " – " +
@@ -363,32 +403,39 @@ function hud(now) {
       " kits" +
       (v.wound ? "   ·   " + v.wound : "");
     $("endurance").style.width = v.stamina + "%";
-    $("badge").textContent =
-      ranks[b.career.rank].toUpperCase() +
-      "   /   " +
-      b.career.xp +
-      " XP   ·   " +
-      (b.career.rank ? "F  " + scopes[b.career.rank] : "45 XP  →  Corporal");
+    document.body.classList.toggle("travel", !!v.travel);
+    $("badge").textContent = v.travel
+      ? "TRAVEL   /   U  RESUME COMBAT"
+      : ranks[b.career.rank].toUpperCase() +
+        "   /   " +
+        b.career.xp +
+        " XP   ·   " +
+        (b.career.rank ? "F  " + scopes[b.career.rank] : "45 XP  →  Corporal");
     $("visor").style.setProperty("--shock", v.shock * 0.48);
     $("reticle").hidden = !!(
+      v.travel ||
       v.inspect > b.time ||
       v.sprinting ||
       v.reload ||
       v.bandage ||
       v.vault
     );
-    const objective = p.posts[deployment];
+    const pin = div.battalions[deployment].destination;
+    const objective = pin || p.posts[deployment];
     const dir = Math.atan2(objective.x - v.x, v.z - objective.z) + yaw;
     $("way").style.transform = "rotate(" + dir + "rad)";
-    $("way").title = "Post direction";
+    $("way").title = pin ? "March destination" : "Post direction";
     $("vital").style.width = v.hp + "%";
     $("bearing").textContent =
-      "ABCDE"[active] +
-      "   /   " +
-      p.name.toUpperCase() +
+      (pin
+        ? "MARCH POINT"
+        : "ABCDE"[active] + "   /   " + p.name.toUpperCase()) +
       "    ·    " +
-      Math.round(Math.hypot(v.x - objective.x, v.z - objective.z)) +
-      " M     /     " +
+      ((d) =>
+        d >= 1000 ? (d / 1000).toFixed(2) + " KM" : Math.round(d) + " M")(
+        Math.hypot(v.x - objective.x, v.z - objective.z),
+      ) +
+      "     /     " +
       String(
         Math.round((360 - (((yaw * 180) / Math.PI) % 360)) % 360),
       ).padStart(3, "0") +
@@ -410,14 +457,16 @@ function hud(now) {
     );
   });
   if (now > noticeTime)
-    $("notice").textContent = paused
-      ? "BATTLE PAUSED"
-      : selected >= 0
-        ? "Select a target · " +
-          supports[selected].name +
-          "   /   Esc to cancel"
-        : "";
-  if (!v) atlas.draw({ x, z, yaw }, active, selected);
+    $("notice").textContent = plotting
+      ? "Click the map to set a destination · Esc cancels"
+      : paused
+        ? "BATTLE PAUSED"
+        : selected >= 0
+          ? "Select a target · " +
+            supports[selected].name +
+            "   /   Esc to cancel"
+          : "";
+  if (!v) atlas.draw({ x, z, yaw }, active, plotting ? 6 : selected);
 }
 function togglePause() {
   paused = !paused;
@@ -499,20 +548,56 @@ function clearTrigger() {
   if (driver.unit)
     driver.unit.aim = driver.unit.trigger = driver.unit.tap = false;
 }
-function deploy() {
+function deploy(jump = null, previous = null) {
+  if (b.win !== null) return;
   select(-1);
   switchView(false);
   overhead = false;
   if (paused) togglePause();
   if ($("chain").dataset.id === String(active))
     deployment = Math.max(0, +$("chain").value);
-  const start = driver.enter(b.points[active].posts[deployment]);
-  yaw = start.yaw;
-  pitch = start.pitch;
+  if (previous) {
+    active = previous.active;
+    deployment = previous.deployment;
+    if ($("chain").dataset.id === String(active))
+      $("chain").value = String(previous.choice ?? (deployment || -1));
+  }
+  const start = driver.enter(
+    previous?.unit || jump || b.points[active].posts[deployment],
+    previous?.unit,
+    !!(jump || previous),
+  );
+  yaw = previous?.yaw ?? start.yaw;
+  pitch = previous?.pitch ?? start.pitch;
+  if (jump) {
+    driver.act("u", yaw);
+    if (b.lastFoot) {
+      const old = b.lastFoot.unit;
+      for (const stat of [
+        "hp",
+        "wound",
+        "kits",
+        "ammo",
+        "reserve",
+        "weapon",
+        "auto",
+        "mags",
+        "safe",
+      ])
+        driver.unit[stat] = old[stat];
+    }
+  }
+  b.lastFoot = null;
   document.body.classList.add("deployed");
   document.activeElement?.blur();
   resize();
-  notice("Infantry deployed  ·  Cyan marks allies");
+  notice(
+    jump
+      ? "Travel · U to join combat"
+      : previous
+        ? "Position restored"
+        : "Infantry deployed  ·  U for travel",
+  );
   try {
     view
       .requestPointerLock?.()
@@ -520,6 +605,7 @@ function deploy() {
   } catch {}
 }
 function direct(action) {
+  plotting = false;
   b.order(
     active,
     action,
@@ -703,11 +789,11 @@ function campaign() {
 }
 function hit(point) {
   ray.setFromCamera(point, cam);
-  return ray.intersectObject(terrain)[0]?.point;
+  return ray.intersectObject(terrain, true)[0]?.point;
 }
 function controls() {
   $("scale").value = b.total;
-  $("duration").value = b.limit / 60;
+  $("duration").value = b.endless ? "open" : b.limit / 60;
   $("quality").value =
     params.get("quality") || (innerWidth < 800 ? "Balanced" : "High");
   if ($("quality").selectedIndex < 0) $("quality").selectedIndex = 0;
@@ -727,7 +813,19 @@ function controls() {
   };
   $("ops").onclick = () => switchView(true);
   $("field").onclick = $("expand").onclick = () => switchView(false);
-  $("deploy").onclick = deploy;
+  $("deploy").onclick = () => deploy();
+  $("resumeWalk").onclick = () => {
+    if (b.lastFoot) deploy(null, b.lastFoot);
+  };
+  $("march").onclick = () => {
+    const next = !plotting;
+    select(-1);
+    plotting = next;
+  };
+  $("atlas").oncontextmenu = (e) => {
+    e.preventDefault();
+    select(-1);
+  };
   $("campaign").onclick = campaign;
   $("service").onclick = dossier;
   $("light").onchange = () => (lightMode = $("light").value);
@@ -792,7 +890,8 @@ function controls() {
       if (!paused) driver.act(k, yaw);
       return;
     }
-    if (e.target.tagName === "SELECT" && k !== "tab") return;
+    if (e.target.tagName === "SELECT" && !["tab", "escape", "h"].includes(k))
+      return;
     if (k === " ") {
       e.preventDefault();
       togglePause();
@@ -804,6 +903,7 @@ function controls() {
     if (k === "v") mode();
     if (k === "m") $("sound").click();
     if (k === "h") {
+      select(-1);
       driver.leave();
       active = 2;
       deployment = 0;
@@ -813,7 +913,7 @@ function controls() {
       $("camlabel").textContent = "CAM 03 / ASHEN PASS";
     }
     if (k === "escape") {
-      if (selected >= 0) select(-1);
+      if (plotting || selected >= 0) select(-1);
       else panel();
     }
     if (/^[1-6]$/.test(k)) select(Number(k) - 1);
@@ -896,10 +996,10 @@ async function start() {
     powerPreference: "high-performance",
   });
   renderer.shadowMap.type = T.PCFSoftShadowMap;
-  const land = landscape(scene),
+  const land = landscape(scene, b),
     { sun, dome } = land;
   terrain = land.terrain;
-  for (const scar of b.scars) if (scar.cut) land.crater(scar);
+
   nature(scene, b.houses);
   const fx = new Effects(scene),
     buildings = village(scene, b),
@@ -910,6 +1010,17 @@ async function start() {
   atlas = tacticalMap(b, $("atlas"), $("map"), point);
   driver = pilot(b, cam, scene, notice);
   controls();
+  if (b.lastFoot) {
+    active = b.lastFoot.active;
+    deployment = b.lastFoot.deployment;
+    x = b.lastFoot.unit.x;
+    z = b.lastFoot.unit.z;
+    alt = 27;
+    yaw = b.lastFoot.yaw;
+    pitch = 0.31;
+    $("camlabel").textContent = "LAST POSITION";
+    atlas.center({ x, z });
+  }
   resize();
   const ring = new T.Mesh(
     new T.RingGeometry(0.945, 1, 64),
@@ -955,15 +1066,16 @@ async function start() {
       x = pose.x;
       z = pose.z;
 
-      alt = pose.y - height(x, z);
+      alt = pose.y - Math.max(-1, height(x, z));
     } else if (!command) {
       const move = dt * (keys.has("shift") ? 4 : 1) * (16 + 1.8 * alt),
         f = (+keys.has("w") - keys.has("s")) * move,
         s = (+keys.has("d") - keys.has("a")) * move;
-      x = clamp(x - f * Math.sin(yaw) + s * Math.cos(yaw), -6000, 6000);
-      z = clamp(z - f * Math.cos(yaw) - s * Math.sin(yaw), -6000, 6000);
+      x += -f * Math.sin(yaw) + s * Math.cos(yaw);
+      z -= f * Math.cos(yaw) + s * Math.sin(yaw);
     }
-    cam.position.set(x, height(x, z) + alt, z);
+    cam.position.set(x, pose?.y ?? Math.max(-1, height(x, z)) + alt, z);
+    land.update(x, z, alt);
     cam.rotation.set(
       -(pose?.pitch ?? pitch) + fx.shake * 0.023 * Math.sin(77 * b.time),
       pose?.yaw ?? yaw,

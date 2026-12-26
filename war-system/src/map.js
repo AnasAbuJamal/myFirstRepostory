@@ -3,6 +3,7 @@ import {
   road,
   river,
   shore,
+  eastBank,
   noise,
   clamp,
   random,
@@ -61,7 +62,7 @@ function atlas(b) {
         z = (j * world) / size - origin,
         idx = j * size + i,
         y = relief[idx];
-      const coast = x - shore(z),
+      const coast = Math.min(x - shore(z), eastBank(z) - x),
         stream = Math.abs(x - river(z));
       let shade = clamp(
         (relief[idx - 1] || y) + (relief[idx - size] || y) - 2 * y,
@@ -87,7 +88,7 @@ function atlas(b) {
           Math.max(0, 1 - Math.abs(coast) / 125) * 11;
         data.set([v * 0.37, v * 1.13, v * 1.65, 255], idx * 4);
       } else {
-        const desert = x > 3630 ? clamp((x - 3630) / 230, 0, 1) : 0;
+        const desert = x > 3630 && x < 7000 ? clamp((x - 3630) / 230, 0, 1) : 0;
         data.set(
           [
             v * (0.73 + desert * 0.28),
@@ -256,6 +257,96 @@ function marker(c, x, z, kind, color, s = 1) {
   }
   c.restore();
 }
+// The illustrated road atlas covers the central theatre. Survey terrain beyond it on demand.
+const surveys = new Map();
+function survey(i, j, tile) {
+  const key = [i, j, tile].join("/");
+  if (surveys.has(key)) return surveys.get(key);
+  const cv = document.createElement("canvas"),
+    n = 128;
+  cv.width = cv.height = n;
+  const c = cv.getContext("2d"),
+    pixels = c.createImageData(n, n);
+  const row = new Float32Array(n);
+  for (let f = 0; f < n; f++) {
+    let prev;
+    for (let a = 0; a < n; a++) {
+      const x = (i + (a + 0.5) / n) * tile,
+        z = (j + (f + 0.5) / n) * tile,
+        y = height(x, z);
+      const light = (prev ?? y) - y + (f ? row[a] - y : 0);
+      const shade =
+        noise(x * 0.034, z * 0.034) * 15 +
+        noise(x * 0.173, z * 0.173) * 15 -
+        15;
+      const contour = Math.abs(y / 15 - Math.round(y / 15)) < 0.05 ? 13 : 0;
+      const v = clamp(
+        45 +
+          y * 0.2 +
+          light * 5 +
+          shade +
+          contour +
+          noise(x * 0.027, z * 0.027) * 12,
+        14,
+        135,
+      );
+      const sand = x > 3700 && x < 6950;
+      pixels.data.set(
+        y <= -1
+          ? [11, 29, 45, 255]
+          : [
+              v * (sand ? 1.01 : 0.73),
+              v * 0.95 + 3,
+              v * (sand ? 0.82 : 1.03) + 7,
+              255,
+            ],
+        (f * n + a) * 4,
+      );
+      prev = row[a] = y;
+    }
+  }
+  c.putImageData(pixels, 0, 0);
+  if (surveys.size >= 112) surveys.delete(surveys.keys().next().value);
+  surveys.set(key, cv);
+  return cv;
+}
+function background(c, x, z, w, h, sx, sy = sx) {
+  const tile = Math.max(
+    256,
+    2 ** Math.ceil(Math.log2(Math.max(w / sx, h / sy) / 8)),
+  );
+  const left = x - w / (2 * sx),
+    top = z - h / (2 * sy);
+  for (let i = Math.floor(left / tile); i * tile < x + w / (2 * sx); i++) {
+    for (let j = Math.floor(top / tile); j * tile < z + h / (2 * sy); j++) {
+      if (
+        i * tile >= -origin &&
+        (i + 1) * tile <= origin &&
+        j * tile >= -origin &&
+        (j + 1) * tile <= origin
+      )
+        continue;
+      c.drawImage(
+        survey(i, j, tile),
+        (i * tile - left) * sx,
+        (j * tile - top) * sy,
+        tile * sx + 1,
+        tile * sy + 1,
+      );
+    }
+  }
+  if (
+    Math.abs(x) < origin + w / (2 * sx) &&
+    Math.abs(z) < origin + h / (2 * sy)
+  )
+    c.drawImage(
+      canvas,
+      (-origin - left) * sx,
+      (-origin - top) * sy,
+      world * sx,
+      world * sy,
+    );
+}
 export function tacticalMap(b, el, mini, onPoint) {
   atlas(b);
   let x = 15,
@@ -265,7 +356,9 @@ export function tacticalMap(b, el, mini, onPoint) {
     w = 0,
     h = 0,
     drag = null,
-    show = true;
+    show = true,
+    miniX = 0,
+    miniZ = 0;
   const coord = (a, f) => [(a - x) * s + w / 2, (f - z) * s + h / 2];
   function sizeFor(el) {
     const d = Math.min(2, devicePixelRatio),
@@ -296,24 +389,30 @@ export function tacticalMap(b, el, mini, onPoint) {
     change(Math.exp(-e.deltaY * 0.0013));
   };
   el.onpointerdown = (e) => {
+    if (e.button !== 0) return;
     el.setPointerCapture(e.pointerId);
     drag = { mx: e.clientX, my: e.clientY, x, z };
   };
   el.onpointermove = (e) => {
     if (!drag) return;
-    x = clamp(drag.x + (drag.mx - e.clientX) / s, -5900, 5900);
-    z = clamp(drag.z + (drag.my - e.clientY) / s, -5900, 5900);
+    x = drag.x + (drag.mx - e.clientX) / s;
+    z = drag.z + (drag.my - e.clientY) / s;
   };
   el.onpointercancel = () => (drag = null);
   el.onpointerup = (e) => {
     if (drag && Math.hypot(drag.mx - e.clientX, drag.my - e.clientY) < 6)
-      onPoint(x + (e.offsetX - w / 2) / s, z + (e.offsetY - h / 2) / s);
+      onPoint(
+        x + (e.offsetX - w / 2) / s,
+        z + (e.offsetY - h / 2) / s,
+        false,
+        e.shiftKey,
+      );
     drag = null;
   };
   mini.onclick = (e) =>
     onPoint(
-      (e.offsetX / mini.clientWidth) * 12000 - 6000,
-      (e.offsetY / mini.clientHeight) * 12000 - 6000,
+      miniX + (e.offsetX / mini.clientWidth) * 12000 - 6000,
+      miniZ + (e.offsetY / mini.clientHeight) * 12000 - 6000,
       true,
     );
   function draw(cam, active, selected) {
@@ -322,18 +421,13 @@ export function tacticalMap(b, el, mini, onPoint) {
       if (!c) return;
       const w = mini.clientWidth,
         h = mini.clientHeight;
-      c.drawImage(
-        canvas,
-        (5000 * size) / world,
-        (5000 * size) / world,
-        (12000 * size) / world,
-        (12000 * size) / world,
-        0,
-        0,
-        w,
-        h,
-      );
-      const pt = (x, z) => [((x + 6000) * w) / 12000, ((z + 6000) * h) / 12000];
+      miniX = Math.abs(cam.x) > 5000 ? cam.x : 0;
+      miniZ = Math.abs(cam.z) > 5000 ? cam.z : 0;
+      background(c, miniX, miniZ, w, h, w / 12000, h / 12000);
+      const pt = (x, z) => [
+        ((x - miniX + 6000) * w) / 12000,
+        ((z - miniZ + 6000) * h) / 12000,
+      ];
       for (const u of b.units)
         if (u.n) circle(c, ...pt(u.x, u.z), 1.26, colors[u.side]);
       for (const p of b.points)
@@ -347,14 +441,11 @@ export function tacticalMap(b, el, mini, onPoint) {
     s = Math.min(w / 11300, h / 8700) * zoom;
     c.fillStyle = "#0e202a";
     c.fillRect(0, 0, w, h);
-    c.drawImage(canvas, ...coord(-origin, -origin), world * s, world * s);
-    const [west, north] = coord(-6000, -6000),
-      [east, south] = coord(6000, 6000);
-    c.fillStyle = "#081119aa";
-    c.fillRect(0, 0, west, h);
-    c.fillRect(east, 0, w, h);
-    c.fillRect(west, 0, east - west, north);
-    c.fillRect(west, south, east - west, h - south);
+    background(c, x, z, w, h, s);
+    const km = (v, pos, neg) =>
+      (Math.abs(v) / 1000).toFixed(1) + (v >= 0 ? pos : neg);
+    document.getElementById("location").textContent =
+      km(x, " E", " W") + "  /  " + km(z, " S", " N") + "  km";
     c.fillStyle = "#09142022";
     c.fillRect(0, 0, w, h);
     // Front follows cumulative local control, including contested sectors.
@@ -390,8 +481,10 @@ export function tacticalMap(b, el, mini, onPoint) {
     c.fillStyle = "#c2d1d785";
     c.textAlign = "center";
     const step = zoom >= 6 ? 125 : zoom >= 2 ? 500 : 1000;
-    for (let a = -6000; a <= 6000; a += step) {
-      const [px, py] = coord(a, a);
+    for (let k = 0; k < Math.ceil(Math.max(w, h) / (step * s)) + 2; k++) {
+      const a = (Math.floor((x - w / (2 * s)) / step) + k) * step;
+      const f = (Math.floor((z - h / (2 * s)) / step) + k) * step;
+      const [px, py] = coord(a, f);
       path(
         c,
         [
@@ -411,11 +504,7 @@ export function tacticalMap(b, el, mini, onPoint) {
         1,
       );
       if (py > 66 && py < h - 45)
-        c.fillText(
-          String(Math.round((a + 6000) / step)).padStart(2, "0"),
-          17,
-          py - 3,
-        );
+        c.fillText(String(Math.round(-f / step)), 17, py - 3);
     }
     for (const v of b.houses)
       if (v.kind === "urban" || v.kind === "barrier" || v.kind === "arcade") {
@@ -598,6 +687,38 @@ export function tacticalMap(b, el, mini, onPoint) {
         c.fillText("2×", a, f - 27);
       }
     }
+    const seen = new Set();
+    for (let i = 0; i < 5; i++) {
+      for (const [bn, cmd] of b.divisions[i].battalions.entries()) {
+        const q = cmd.destination;
+        if (!q) continue;
+        const key = [i, q.x, q.z].join("/");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const lead = b.units.find(
+          (u) => u.division === i && u.bn === bn && u.n,
+        );
+        if (!lead) continue;
+        const [a, f] = coord(q.x, q.z);
+        const d = Math.hypot(q.x - lead.x, q.z - lead.z);
+        const color = i === active ? "#ffdb82" : "#9ef5ff";
+        path(c, [coord(lead.x, lead.z), [a, f]], color, 1.7, [7, 5]);
+        circle(c, a, f, 7, ink);
+        circle(c, a, f, 5, color);
+        circle(c, a, f, 2, ink);
+        const text =
+          (q.whole ? "DIV 0" + (i + 1) : cmd.name.toUpperCase()) +
+          "   /   " +
+          (d < 1000 ? Math.round(d) + " m" : (d / 1000).toFixed(1) + " km");
+        c.font = "bold 11px monospace";
+        c.textAlign = "center";
+        const width = c.measureText(text).width + 16;
+        c.fillStyle = ink;
+        c.fillRect(a - width / 2, f - 34, width, 21);
+        c.fillStyle = color;
+        c.fillText(text, a, f - 20);
+      }
+    }
     const [cx, cz] = coord(cam.x, cam.z);
     c.save();
     c.translate(cx, cz);
@@ -637,6 +758,10 @@ export function tacticalMap(b, el, mini, onPoint) {
     toggle() {
       show = !show;
       return show;
+    },
+    center(p) {
+      x = p.x;
+      z = p.z;
     },
     focus(p) {
       x = p.x;

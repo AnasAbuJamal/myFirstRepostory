@@ -1,6 +1,7 @@
+import { frontier } from "./frontier.js";
 import * as T from "three";
 
-import { random, clamp, noise, road, height, shore, river } from "./terrain.js";
+import { random, clamp, noise, road, height, river } from "./terrain.js";
 export { noise, road, height };
 const r = random(789),
   table = Float32Array.from({ length: 65536 }, () => r());
@@ -121,29 +122,12 @@ function sky(scene, map) {
   scene.add(mesh);
   return mesh;
 }
-export function landscape(scene) {
+export function landscape(scene, b) {
   const map = texture(),
-    dome = sky(scene, map);
-  hills(scene);
-  const g = new T.PlaneGeometry(1, 1, 490, 490);
-  g.rotateX(-Math.PI / 2);
-  const p = g.attributes.position,
-    colors = [];
-  function coord(f) {
-    return f * 420 + Math.sign(f) * Math.max(0, Math.abs(f) - 0.365) * 9020;
-  }
-  for (let i = 0; i < p.count; i++) {
-    const x = coord(p.getX(i) * 2),
-      z = coord(p.getZ(i) * 2),
-      y = height(x, z);
-    p.setXYZ(i, x, y, z);
-    const c = new T.Color(0x635840)
-      .lerp(new T.Color(0xb19a63), noise(x * 0.034, z * 0.034))
-      .lerp(new T.Color(0x5a6141), noise(x * 0.009, z * 0.009) * 0.84);
-    colors.push(c.r, c.g, c.b);
-  }
-  g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  g.computeVertexNormals();
+    dome = sky(scene, map),
+    ridge = new T.Group();
+  hills(ridge);
+  scene.add(ridge);
   const mat = new T.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (s) => {
     s.uniforms.soil = { value: map };
@@ -151,7 +135,7 @@ export function landscape(scene) {
       "varying vec3 ground;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nground=position;",
+        "#include <begin_vertex>\nground=(modelMatrix*vec4(position,1.)).xyz;",
       );
     s.fragmentShader =
       "uniform sampler2D soil; varying vec3 ground;\n" +
@@ -165,7 +149,13 @@ export function landscape(scene) {
   float lane=abs(uv.x-4.*sin((uv.y-90.)/34.)-8.*sin((uv.y-85.)/97.));
   float path=min(lane,abs(uv.y+109.+11.*sin(uv.x*.025))*1.42);
   float tracks=abs(lane-1.58);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.434,.211),smoothstep(3530.,3980.,uv.x));
+  float outer=smoothstep(4400.,5650.,max(abs(uv.x),abs(uv.y)));
+  float moss=texture2D(soil,uv*.0038).r;
+  float grit=texture2D(soil,uv*.23).r;
+  vec3 cover=mix(vec3(.134,.135,.087),vec3(.28,.227,.11),moss);
+  cover=mix(cover,vec3(.18,.165,.138),smoothstep(.62,.8,large+.1*grit));
+  diffuseColor.rgb=mix(diffuseColor.rgb,cover*(.44+.88*grit),outer*.76*step(.04,diffuseColor.b));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.434,.211),smoothstep(3530.,3980.,uv.x)*(1.-smoothstep(6900.,7650.,uv.x)));
   vec3 dirt=vec3(.39,.262,.15)*(.73+.36*large+.16*smoothstep(.18,.58,tracks+t.g*.18)+.026*sin(lane*32.+t.r));
   float scorched=1.-step(.04,diffuseColor.b);
   diffuseColor.rgb=mix(diffuseColor.rgb,dirt,(1.-scorched)*(1.-smoothstep(3.7,5.9,path+t.r*.76+large)));
@@ -181,28 +171,12 @@ export function landscape(scene) {
   `,
       );
   };
-  const terrain = new T.Mesh(g, mat);
-  terrain.receiveShadow = true;
-  scene.add(terrain);
-  const ocean = new T.Mesh(
-    new T.PlaneGeometry(4200, 14000),
-    new T.MeshPhongMaterial({
-      color: 0x21576d,
-      shininess: 85,
-      specular: 0x80969a,
-    }),
-  );
-  ocean.position.set(7050, -1, 0);
-  ocean.rotation.x = -Math.PI / 2;
-  scene.add(ocean);
-  const channel = new T.PlaneGeometry(46, 13000, 1, 900);
-  channel.rotateX(-Math.PI / 2);
-  const pts = channel.attributes.position;
-  for (let i = 0; i < pts.count; i++)
-    pts.setX(i, pts.getX(i) + river(pts.getZ(i)));
-  let water = new T.Mesh(channel, ocean.material);
-  water.position.y = -1.5;
-  scene.add(water);
+  const stream = frontier(scene, mat, b, needles(), map);
+  function update(x, z, alt) {
+    stream.update(x, z, alt);
+    ridge.position.set(x, 0, z);
+    ridge.visible = alt < 1250;
+  }
   const sun = new T.DirectionalLight(0xffdfaa, 3.15);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
@@ -219,38 +193,6 @@ export function landscape(scene) {
   const hemi = new T.HemisphereLight(0xe2efff, 0xc0a48a, 1.72);
   scene.add(sun, sun.target, hemi);
   scene.fog = new T.FogExp2(0xd5c9b3, 0.00255);
-  // Update local vertices rather than rebuilding the battlefield on every impact.
-  const chunks = new Map(),
-    baseY = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) {
-    const key = Math.floor(p.getX(i) / 32) + 1024 * Math.floor(p.getZ(i) / 32);
-    if (!chunks.has(key)) chunks.set(key, []);
-    chunks.get(key).push(i);
-    baseY[i] = p.getY(i);
-  }
-  function crater({ x, z, r }) {
-    const radius = r * 0.52;
-    if (x > shore(z) - 32 || Math.abs(x - river(z)) < 25) return;
-    let dirty = false;
-    for (let a = Math.floor(x / 32) - 1; a <= Math.floor(x / 32) + 1; a++)
-      for (let j = Math.floor(z / 32) - 1; j <= Math.floor(z / 32) + 1; j++) {
-        const list = chunks.get(a + 1024 * j);
-        if (!list) continue;
-        for (let i of list) {
-          let d = Math.hypot(p.getX(i) - x, p.getZ(i) - z) / radius;
-          if (d >= 1) continue;
-          const depth = Math.min(1.5, r * 0.073) * (1 - d * d) ** 2;
-          p.setY(i, Math.min(p.getY(i), baseY[i] - depth));
-          const color = g.attributes.color;
-          color.setXYZ(i, 0.083, 0.053, 0.032);
-          dirty = true;
-        }
-      }
-    if (dirty) {
-      p.needsUpdate = true;
-      g.attributes.color.needsUpdate = true;
-    }
-  }
   const lights = instances(
     scene,
     new T.BoxGeometry(),
@@ -302,7 +244,7 @@ export function landscape(scene) {
     }
     lights.instanceMatrix.needsUpdate = true;
   }
-  return { terrain, sun, dome, crater, lighting };
+  return { ...stream, update, sun, dome, lighting };
 }
 // Paint an alpha-tested fir branch canopy once, then cross three planes per tree.
 function needles() {
