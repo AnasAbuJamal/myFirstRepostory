@@ -719,6 +719,7 @@ export function tacticalMap(b, el, mini, onPoint) {
         "#090b0ea1",
       );
     for (let s1 of b.shells) {
+      if (s1.side || s1.launcher !== undefined) continue;
       let [xx, zz] = coord(s1.x, s1.z);
       circle(c, xx, zz, 2.6, gold);
     }

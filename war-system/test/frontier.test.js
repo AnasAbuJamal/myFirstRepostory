@@ -123,7 +123,10 @@ test("open-ended battles keep running beyond their phase clock until explicitly 
   b.tick = 4 * b.limit - 1;
   b.step(0.1);
   assert.equal(b.win, null);
-  assert.equal(b.phase, "Contact");
+  assert.equal(
+    b.phase,
+    b.points[b.mission].contacts ? "Tracking" : "Regrouping",
+  );
   const c = restore(serialize(b));
   assert.ok(c.endless);
   c.finish("Peace agreement", 2);

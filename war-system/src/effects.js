@@ -368,6 +368,7 @@ export class Effects {
       );
     }
     for (let s of b.shells) {
+      if (s.launcher !== undefined) continue;
       if (bullets.count >= 256) break;
       let t = (b.time - s.start) / (s.end - s.start),
         x = s.ax + (s.x - s.ax) * t,

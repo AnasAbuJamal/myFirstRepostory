@@ -107,6 +107,10 @@ test("deploy is infantry only, stable camera, timed reload, recoil recovery, spr
   move();
   assert.equal(v.ammo, 30);
   assert.equal(v.reserve, 119);
+  assert.deepEqual(
+    b.events.filter((e) => e.type === "reload").map((e) => e.stage),
+    ["release", "seat"],
+  );
   v.ammo = 0;
   v.reserve = 4;
   driver.reload();
@@ -120,19 +124,19 @@ test("deploy is infantry only, stable camera, timed reload, recoil recovery, spr
   assert.equal(b.local.size, 0);
   assert.equal(b.player, null);
 });
-test("all ten companies take a turn at the front, with one per line", () => {
+import { operations } from "../src/operations.js";
+test("relief responds to company condition while keeping one company per line", () => {
   const b = new Battle();
-  const sector = b.units.filter((u) => u.division === 2 && u.bn === 0);
-  const lead = new Set();
-  for (let t = 0; t < 2080; t += 104) {
-    b.time = t;
-    for (const u of sector) {
-      b.route(u);
-      if (u.line === 0) lead.add(u.company);
-    }
-    assert.equal(new Set(sector.map((u) => u.line)).size, 10);
-  }
-  assert.equal(lead.size, 10);
+  const rows = b.units.filter((u) => u.division === 2 && u.bn === 0);
+  b.time = 104;
+  b.tick = 416;
+  operations(b);
+  assert.equal(rows[0].line, 0);
+  rows[0].fatigue = 85;
+  operations(b);
+  assert.notEqual(rows[0].line, 0);
+  assert.equal(rows[1].line, 0);
+  assert.equal(new Set(rows.map((u) => u.line)).size, 10);
 });
 test("a sheltered player draws no enemy fire until the wall comes down", () => {
   const b = new Battle(200);

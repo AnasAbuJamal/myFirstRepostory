@@ -276,9 +276,8 @@ export function operations(b) {
     director(b, 1);
   }
 }
-export function phase(b) {
+export function phase(b, p = b.points[b.mission]) {
   if (b.time < b.truce) return "Ceasefire";
-  const p = b.points[b.mission];
   if (p.activity > 69) return "Heavy contact";
   if (p.activity > 10) return "Contact";
   if (p.ammo < 24 || p.fuel < 24) return "Shortage";

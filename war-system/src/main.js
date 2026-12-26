@@ -1,3 +1,4 @@
+import { phase } from "./operations.js";
 import { transportLabel, link, canReach } from "./logistics.js";
 import { ranks, scopes, thresholds, signal } from "./command.js";
 import { history as warHistory, publish, applyWorld } from "./world.js";
@@ -290,14 +291,7 @@ function hud(now) {
     (p.contacts === 1 ? " report" : " reports") +
     "</span>";
   $("logistics").textContent = transportLabel(b, p);
-  $("situation").textContent =
-    p.activity >= 40
-      ? "Heavy contact"
-      : p.activity > 6
-        ? "Fighting"
-        : p.contacts
-          ? "Monitoring"
-          : "Quiet";
+  $("situation").textContent = phase(b, p);
   $("brief").classList.toggle(
     "alert",
     p.ammo < 25 || p.fuel < 25 || link(b, p, 0) !== "Connected",

@@ -641,21 +641,26 @@ export class Battle {
   emit(type, obj) {
     this.events.push({ type, ...obj });
   }
-  fire(from, to, duration, r, power, kind = "shell", collateral = 1) {
-    this.shells.push({
+  fire(from, to, duration, r, power, kind = "shell", collateral = 1, lag = 0) {
+    // Reserve ammunition on order. A round only becomes airborne at launch.
+    const shell = {
       ax: from.x,
       az: from.z,
       x: to.x,
       z: to.z,
-      start: this.time,
-      end: this.time + duration,
+      start: this.time + lag,
+      end: this.time + lag + duration,
       r,
       power,
       kind,
       collateral,
       alt: from.alt || 0,
-    });
-    if (kind === "shell") this.emit("shot", { x: from.x, z: from.z });
+      side: from.side,
+    };
+    this.shells.push(shell);
+    if (lag > 0) shell.launcher = this.vehicles.indexOf(from);
+    else if (kind === "shell")
+      this.emit("shot", { x: from.x, z: from.z, alt: from.alt });
   }
   fly(side, target, delay, kind = "jet", auto = false) {
     this.planes.push({
@@ -721,9 +726,12 @@ export class Battle {
             x: x + (k ? 36 * (r() - 0.5) : 0),
             z: z + (k ? 36 * (r() - 0.5) : 0),
           },
-          1.4 + k * 0.38 + Math.max(0, dist(unit, { x, z }) - 1000) / 520,
+          1.4 + Math.max(0, dist(unit, { x, z }) - 1000) / 520,
           18,
           185,
+          "shell",
+          1,
+          k * 0.38,
         );
       }
     } else if (id === 1)
@@ -1236,7 +1244,7 @@ export class Battle {
       ) {
         const q = (p.drop++ - 2.5) * 14;
         this.fire(
-          { x: p.x + dir * (q - 87), z: p.z - dir * 19 },
+          { x: p.x + dir * (q - 87), z: p.z - dir * 19, side: p.side },
           { x: p.x + dir * q, z: p.z + dir * q * 0.22 },
           1,
           22,
@@ -1247,9 +1255,22 @@ export class Battle {
       }
     }
     this.planes = this.planes.filter((p) => this.time < p.pass + 10);
-    for (let j = this.shells.length - 1; j >= 0; j--)
-      if (this.shells[j].end <= this.time)
-        this.blast(this.shells.splice(j, 1)[0]);
+    for (let j = this.shells.length - 1; j >= 0; j--) {
+      const shell = this.shells[j];
+      if (shell.launcher !== undefined) {
+        const v = this.vehicles[shell.launcher];
+        if (!v?.hp) {
+          this.shells.splice(j, 1);
+          continue;
+        }
+        if (this.time < shell.start) continue;
+        delete shell.launcher;
+        shell.ax = v.x;
+        shell.az = v.z;
+        this.emit("shot", { x: v.x, z: v.z, alt: v.alt });
+      }
+      if (shell.end <= this.time) this.blast(this.shells.splice(j, 1)[0]);
+    }
     while (this.tick < Math.floor(this.time * 4 + 1e-7) && this.win === null) {
       this.tick++;
       this.think();

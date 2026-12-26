@@ -196,7 +196,7 @@ export function pilot(b, cam, scene, notice) {
       v.inspect = 0;
       v.trigger = v.tap = false;
       Object.assign(v, v.mags[w]);
-      b.emit("reload", { x: v.x, z: v.z });
+      b.emit("reload", { x: v.x, z: v.z, stage: "swap" });
     }
     if (key === "b" && !v.weapon) v.auto = !v.auto;
     if (key === " ") {
@@ -247,7 +247,7 @@ export function pilot(b, cam, scene, notice) {
       return;
     unit.inspect = 0;
     unit.reload = b.time + (unit.weapon ? 1.43 : 2.05);
-    b.emit("reload", { x: unit.x, z: unit.z });
+    b.emit("reload", { x: unit.x, z: unit.z, stage: "release" });
   }
   function move(dt, keys, yaw, pitch) {
     const v = unit;
@@ -271,7 +271,7 @@ export function pilot(b, cam, scene, notice) {
       v.ammo += n;
       v.reserve -= n;
       v.reload = 0;
-      b.emit("reload", { x: v.x, z: v.z });
+      b.emit("reload", { x: v.x, z: v.z, stage: "seat" });
     }
     let f = +keys.has("w") - keys.has("s"),
       side = +keys.has("d") - keys.has("a");

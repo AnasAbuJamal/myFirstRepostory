@@ -58,8 +58,12 @@ test("armor travels to its rally point and invalid orders consume no charges", (
   assert.ok(!b.command(2, 0, NaN));
   assert.ok(b.command(2, 730, 0));
   assert.equal(b.vehicles.length, n + 3);
+  const lead = b.vehicles[n];
+  assert.ok(Math.abs(lead.z - b.bases[0].z) < 50);
   tick(b, 15);
-  assert.ok(b.vehicles[n].z < 3);
+  assert.ok(lead.z > 3000);
+  tick(b, 325);
+  assert.ok(Math.abs(lead.z) < 3);
 });
 test("full battle reaches a locked outcome with consistent casualty totals", () => {
   let b = new Battle();
@@ -138,10 +142,18 @@ test("airlift and resupply restore the selected formation", () => {
   for (let i = 0; i < 50; i++) b.hurt(u, i, 144);
   assert.ok(b.command(3, p.x, p.z));
   tick(b, 10);
+  assert.equal(b.recruited, 0);
+  tick(b, 70);
   assert.ok(b.recruited >= 50);
+  p.power = 0;
   p.fuel = 1;
   assert.ok(b.command(5, p.x, p.z));
-  assert.equal(p.fuel, 100);
+  assert.equal(p.fuel, 1);
+  const carrier = b.vehicles[p.transport];
+  assert.ok(carrier.hp > 0 && !carrier.returning);
+  tick(b, 205);
+  assert.equal(p.arrivals, 1);
+  assert.ok(p.fuel > 40 && carrier.returning);
 });
 test("aircraft crashes reach the ground and naval support requires a live ship", () => {
   let b = new Battle(5000),

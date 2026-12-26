@@ -205,8 +205,9 @@ export class Sound {
           play("grit", 0.46, 0.4 + Math.random() * 0.67, j * 0.127, 2700);
         return;
       case "reload":
-        play("unload", 0.51);
-        play("lock", 0.49, vary(), 0.18);
+        if (e.stage === "swap") play("gear", 0.38, vary(0.11));
+        else if (e.stage === "release") play("unload", 0.51);
+        else play("lock", 0.49);
         return;
       case "creak":
         play("lock", 0.56, 0.44);
