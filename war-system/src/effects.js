@@ -95,6 +95,7 @@ export class Effects {
       );
       this.scene.add(o);
     }
+    o.material.fog = size < 30;
     o.material.map = glow ? this.glow : this.cloud;
     o.material.color.set(color);
     o.material.blending = glow ? T.AdditiveBlending : T.NormalBlending;
@@ -140,11 +141,27 @@ export class Effects {
           });
       return;
     }
+    if (type === "smolder" && d >= 640 && d < 3200) {
+      for (let i = 0; i < 3; i++)
+        this.puff(
+          x + i * 8,
+          y + 22 + i * 22,
+          z,
+          32 + i * 17,
+          0x393637,
+          15,
+          2.5,
+          4,
+          false,
+        );
+      this.puff(x, y + 6, z, 13, 0xff6123, 4, 0, 1, true);
+      return;
+    }
     if (type === "smolder") {
       if (d < 640) this.fire(x, z, 6, 2);
       return;
     }
-    if (type === "reload") return;
+    if (["reload", "creak", "whiz", "voice"].includes(type)) return;
     if (type === "rifle") {
       if (!e.own) this.traces.push({ ...e, t: 0 });
       if (e.impact)

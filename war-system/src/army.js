@@ -122,6 +122,17 @@ export function village(scene, b) {
           );
         continue;
       }
+      if (v.kind === "hospital" && v.hp > 0) {
+        put(block, x, y + 1.2, z, 13, 4.7, 11, 0xd7d1b9);
+        put(block, x, y + 3.7, z, 13.3, 0.45, 11.4, 0x35575b);
+        for (const side of [-1, 1]) {
+          put(block, x, y + 1.7, z + side * 5.55, 9, 1.6, 0.2, 0x356c71);
+          put(block, x, y + 1.7, z + side * 5.7, 1.8, 2.5, 0.24, 0xf1ecd6);
+        }
+        put(block, x, y + 4, z, 6, 0.2, 1.6, 0xa8f5e0);
+        put(block, x, y + 4, z, 1.6, 0.2, 6, 0xa8f5e0);
+        continue;
+      }
       if (v.kind === "base" && v.hp > 0) {
         put(block, x, y + 2, z, 20, 5.4, 13, 0x626653);
         put(block, x, y + 5, z, 12, 2, 8, 0x363e3f);
@@ -427,7 +438,21 @@ export function army(scene, b, kit) {
     black = new T.MeshLambertMaterial({ color: 0x373230, vertexColors: true });
   function model(v, id) {
     if (!units.has(v)) {
-      const o = new T.Mesh(kit[id], mat);
+      const o = new T.Mesh(kit[id === "ambulance" ? "apc" : id], mat);
+      if (id === "ambulance") {
+        for (const [w, d, c, h] of [
+          [3.1, 4.4, 0xe8e9df, 2.3],
+          [2, 0.5, 0x058272, 2.8],
+          [0.5, 2, 0x058272, 2.8],
+        ]) {
+          const q = new T.Mesh(
+            new T.BoxGeometry(w, h === 2.3 ? 0.87 : 0.14, d),
+            new T.MeshLambertMaterial({ color: c }),
+          );
+          q.position.y = h;
+          o.add(q);
+        }
+      }
       o.castShadow = true;
       o.receiveShadow = true;
       units.set(v, o);
@@ -452,6 +477,12 @@ export function army(scene, b, kit) {
     500,
     false,
   );
+  const aidTags = instances(
+    scene,
+    new T.BoxGeometry(),
+    new T.MeshBasicMaterial({ color: 0x8bffb2 }),
+    400,
+  );
   function soldier(x, y, z, u, i, detailed) {
     if (
       b.player &&
@@ -463,13 +494,19 @@ export function army(scene, b, kit) {
         0.105,
         0.022 + Math.hypot(b.player.x - x, b.player.z - z) * 0.004,
       );
-      put(tags, x, y + 2.26, z, r, r * 1.2, r, null);
+      if (i % 25 === 9 && aidTags.count < 398) {
+        put(aidTags, x, y + 2.23, z, r * 3.6, r, r, null);
+        put(aidTags, x, y + 2.23, z, r, r * 3.6, r, null);
+        put(aidTags, x, y + 2.23, z, r, r, r * 3.6, null);
+      } else put(tags, x, y + 2.26, z, r, r * 1.2, r, null);
     }
     const local = b.local.get(i);
     const torso = detailed ? body : mid,
       thigh = detailed ? legs : strides;
     put(groundShadows, x, y + 0.085, z, 1.32, 1.76, 1, null, 0, -Math.PI / 2);
-    const moving = Math.hypot(u.x - u.goal.x, u.z - u.goal.z) > 2;
+    const moving = local
+      ? Math.hypot(local.x - local.px, local.z - local.pz) > 0.075
+      : Math.hypot(u.x - u.goal.x, u.z - u.goal.z) > 2;
     const duck = u.contact > b.time && i % 3 !== 0 && u.cover > 0.15;
     const a = moving
       ? Math.sin(b.time * (7.1 + (i % 5) * 0.32) + i) * (duck ? 0.24 : 0.47)
@@ -521,7 +558,7 @@ export function army(scene, b, kit) {
   }
   const frustum = new T.Frustum(),
     vp = new T.Matrix4(),
-    bounds = new T.Sphere(new T.Vector3(), 103);
+    bounds = new T.Sphere(new T.Vector3(), 156);
   return (cam) => {
     frustum.setFromProjectionMatrix(
       vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
@@ -556,7 +593,7 @@ export function army(scene, b, kit) {
           "YXZ",
         );
       if (v.kind === "heli") o.children[0].rotation.y = b.time * 25;
-      else if (o.children.length) {
+      else if (v.kind === "tank" && o.children.length) {
         o.children[0].rotation.y = (v.aim ?? yaw) - yaw;
         if (v.hp <= 0) o.children[0].material = black;
       }
@@ -587,7 +624,8 @@ export function army(scene, b, kit) {
       air.push({ x, z });
     }
     tags.instanceMatrix.needsUpdate = true;
-    tags.count = 0;
+    tags.count = aidTags.count = 0;
+    aidTags.instanceMatrix.needsUpdate = true;
     groundShadows.count =
       body.count =
       legs.count =
@@ -599,13 +637,18 @@ export function army(scene, b, kit) {
     const pt = {};
     for (let u of b.units) {
       if (!u.n) continue;
+      if (
+        (u.x - cam.position.x) ** 2 + (u.z - cam.position.z) ** 2 >
+        (1420 + cam.position.y * 3) ** 2
+      )
+        continue;
       const cy = height(u.x, u.z);
       bounds.center.set(u.x, cy, u.z);
       if (!frustum.intersectsSphere(bounds)) continue;
       let distance = bounds.center.distanceTo(cam.position);
-      let near = distance < 286;
+      let near = distance < 340;
       for (let i = u.i; i < u.i + 100; i++) {
-        if (b.hp[i] === 0) continue;
+        if (b.hp[i] === 0 || b.inCare[i] === 2) continue;
         b.position(u, i, pt);
         const { x, z } = pt,
           y = height(x, z);

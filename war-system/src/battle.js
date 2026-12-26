@@ -1,3 +1,15 @@
+import {
+  setup,
+  rebuildGrid,
+  closestUnit,
+  injure,
+  care,
+  assess,
+  commandTick,
+  hitSoldier,
+  signal,
+  xp,
+} from "./command.js";
 import { district, footprint, sight } from "./city.js";
 import { localAI } from "./infantry.js";
 import {
@@ -56,8 +68,8 @@ export class Battle {
       until: 0,
     }));
     this.bases = [
-      { x: 100, z: 850, name: "Vale HQ" },
-      { x: -92, z: -1050, name: "Dominion HQ" },
+      { x: 100, z: 3870, name: "Vale HQ" },
+      { x: -92, z: -4020, name: "Dominion HQ" },
     ];
     this.stock = 80;
     this.bonus = 0;
@@ -71,6 +83,7 @@ export class Battle {
     this.hp = new Uint8Array(count).fill(100);
     this.teams = [];
     this.local = new Map();
+    this.inCare = new Uint8Array(count);
     this.divisions = Array.from({ length: 10 }, (_, id) => ({
       sector: id % 5,
       side: +(id >= 5),
@@ -102,8 +115,12 @@ export class Battle {
           company = Math.floor(rank / 5),
           division = side * 5 + sector,
           lane = this.divisions[division].battalions[bn].lane;
-        let flank = lane * 102 + (r() - 0.5) * 44,
-          depth = 66 + company * 163 + Math.abs(lane) * 48 + r() * 37;
+        let flank = lane * 370 + (r() - 0.5) * (company ? 235 : 68),
+          depth =
+            79 +
+            company * 366 +
+            Math.abs(lane) * 32 +
+            r() * (company ? 190 : 40);
         if (j === 0) {
           flank = side ? 19 : -22;
           depth = side ? 55 : 102;
@@ -118,7 +135,7 @@ export class Battle {
           flank,
           depth,
           role: j % 11 === 5 ? "sniper" : j % 7 === 3 ? "special" : "infantry",
-          speed: 1.35 + r() * 1.4,
+          speed: 1.85 + r() * 1.15,
           ready: r() * 6,
           phase: r() * 6,
           retreat: 0,
@@ -128,27 +145,51 @@ export class Battle {
           bn,
           company,
         };
+        Object.assign(u, {
+          morale: 92,
+          fatigue: 0,
+          fear: 0,
+          leader: i,
+          ammo: 100,
+          reports: 0,
+          platoons: [],
+        });
         this.units.push(u);
-        for (let a = 0; a < 10; a++) {
-          const angle = a * 2.4 + u.phase + (r() - 0.5) * 0.3,
-            rad = 19 + Math.sqrt(a / 9) * 42;
-          const team = {
-            x: Math.cos(angle) * rad,
-            z: Math.sin(angle) * rad * 0.95,
+        for (let a = 0; a < 4; a++) {
+          const angle = u.phase + a * 1.57,
+            rr = 45 + r() * 21;
+          const pl = {
+            start: i + a * 25,
+            leader: i + a * 25,
+            x: Math.cos(angle) * rr,
+            z: Math.sin(angle) * rr,
             phase: r() * 6,
-            pace: 0.06 + r() * 0.14,
-            wx: 0,
-            wz: 0,
-            deltaX: 0,
-            deltaZ: 0,
           };
-          this.teams.push(team);
-          for (let k = 0; k < 10; k++) {
-            let q = i + a * 10 + k,
-              l = k * 2.4 + team.phase + r() * 0.32,
-              d = 3 + Math.sqrt(k / 9) * 12;
-            this.dx[q] = team.x + Math.cos(l) * d;
-            this.dz[q] = team.z + Math.sin(l) * d;
+          u.platoons.push(pl);
+          for (let k = 0; k < 5; k++) {
+            const theta = k * 2.4 + pl.phase,
+              rad = 12 + r() * 17,
+              first = pl.start + 5 * k;
+            const sq = {
+              start: first,
+              leader: first,
+              pl: a,
+              x: pl.x + Math.cos(theta) * rad,
+              z: pl.z + Math.sin(theta) * rad,
+              phase: r() * 6,
+              pace: 0.065 + r() * 0.1,
+              wx: 0,
+              wz: 0,
+              deltaX: 0,
+              deltaZ: 0,
+            };
+            this.teams.push(sq);
+            for (let l = 0; l < 5; l++) {
+              const d = 5 + r() * 10,
+                q = l * 2.39 + sq.phase;
+              this.dx[first + l] = sq.x + Math.cos(q) * d;
+              this.dz[first + l] = sq.z + Math.sin(q) * d;
+            }
           }
         }
         this.route(u);
@@ -165,7 +206,7 @@ export class Battle {
           { x: p.x + (r() - 0.5) * 210, z: p.z + dir * (25 + r() * 143) },
         );
       }
-      this.vehicle(side, "ship", 1490, dir * 442, { x: 1470, z: dir * 152 }, 3);
+      this.vehicle(side, "ship", 5450, dir * 442, { x: 5390, z: dir * 152 }, 3);
       this.vehicle(
         side,
         "heli",
@@ -201,6 +242,7 @@ export class Battle {
     }
     for (let z of bridges) this.house(river(z), z, "bridge", 1, 240);
     for (let h of this.bases) this.house(h.x, h.z, "base", 3, 560);
+    setup(this);
     this.blocks = new Map();
     for (const h of this.houses) {
       footprint(h);
@@ -260,11 +302,15 @@ export class Battle {
     const order =
       requested !== "Auto"
         ? requested
-        : losing || this.mission === p.id
+        : command.intent === "Reinforce"
           ? "Advance"
-          : p.control * dir > 0.65
+          : command.intent === "Hold"
             ? "Hold"
-            : "Patrol";
+            : command.intent === "Advance" || losing || this.mission === p.id
+              ? "Advance"
+              : p.control * dir > 0.65
+                ? "Hold"
+                : "Patrol";
     // Relieve pairs on a staggered clock. Keep the other battalions on their own axes.
     const rotation = Math.floor((t + u.bn * 15 + (u.side ? 13 : 0)) / 104);
     const lines = Math.ceil(
@@ -277,19 +323,33 @@ export class Battle {
     const line = slot < lines ? slot : 2 * lines - 1 - slot;
     u.line = line;
     const wave = Math.sin(t * 0.017 + u.phase);
-    let depth = 34 + line * 162 + Math.abs(command.lane) * 33 + wave * 22;
+    let depth =
+      46 + line * 366 + Math.abs(command.lane) * 13 + wave * (line ? 78 : 24);
     if (order === "Advance") depth -= line === 0 ? 61 : 36;
-    if (order === "Hold") depth += 44;
+    if (order === "Hold") depth += 20;
     if (u.role === "sniper") depth += 48;
     if (u.role === "special") depth -= 25;
     const pull =
       order === "Withdraw" || u.retreat > t || (!u.side && p.ammo < 9);
     if (pull) depth += 320;
+    if (line === 1 && command.contact > t && !pull) depth -= 162;
     u.state = pull ? "Withdraw" : line > 1 ? "Reserve" : order;
     u.goal = {
-      x: clamp(p.x + u.flank + wave * 21 + (line % 2 ? 21 : -9), -1330, 1160),
+      x: clamp(
+        p.x +
+          u.flank * (line ? 1 : 0.92) +
+          wave * (line ? 62 : 28) +
+          (line % 2 ? 27 : -14),
+        -4960,
+        4880,
+      ),
       z: p.z + dir * depth,
     };
+    if (u.call?.until > t && !pull)
+      u.goal = {
+        x: u.call.x + Math.sin(u.phase) * 35,
+        z: u.call.z + Math.cos(u.phase) * 35,
+      };
     u.update = t + 6 + this.rng() * 4;
   }
   // Teams move on separate paths around their company. Ten soldiers share a path,
@@ -299,14 +359,26 @@ export class Battle {
     if (u.update <= t) this.route(u);
     const cover = u.contact > t || u.state === "Hold";
     let safe = 0;
-    for (let a = 0; a < 10; a++) {
-      let team = this.teams[u.i / 10 + a],
+    for (let a = 0; a < 20; a++) {
+      let team = this.teams[u.i / 5 + a],
         angle = t * team.pace + team.phase;
       let wx = Math.sin(angle) * 9,
         wz = Math.cos(angle * 0.8) * 9;
       // Alternate moving elements and covering elements after contact.
       if (cover)
         wz += sign(u.side) * Math.sin(t * 0.32 + Math.PI * (a % 2)) * 6;
+      const pl = u.platoons[team.pl];
+      const stagger = Math.sin(pl.phase + t * 0.15);
+      pl.task =
+        pl.disrupted > t ? "Regroup" : cover && stagger < 0 ? "Cover" : u.state;
+      team.task = team.disrupted > t ? "Regroup" : pl.task;
+      if (team.task === "Regroup") {
+        wx = -0.35 * (team.x - pl.x);
+        wz = -0.35 * (team.z - pl.z);
+      } else {
+        wx += stagger * 11;
+        wz += sign(u.side) * (team.task === "Cover" ? 10 : -7);
+      }
       let tx = u.x + team.x + wx,
         tz = u.z + team.z + wz;
       const near = this.blocks.get(
@@ -333,13 +405,13 @@ export class Battle {
       team.deltaZ = wz - wz0;
       team.wx = wx;
       team.wz = wz;
-      for (let k = 0; k < 10; k++) {
-        const i = u.i + a * 10 + k;
+      for (let k = 0; k < 5; k++) {
+        const i = u.i + a * 5 + k;
         this.dx[i] += wx - wx0;
         this.dz[i] += wz - wz0;
       }
     }
-    u.cover = safe * 0.068;
+    u.cover = safe * 0.034;
   }
   // Use the same local position for rendering, hit detection and player fire.
   position(u, i, out) {
@@ -351,7 +423,7 @@ export class Battle {
     return out;
   }
   nominal(u, i, out) {
-    const team = this.teams[Math.floor(i / 10)],
+    const team = this.teams[Math.floor(i / 5)],
       blend = 1 - ((this.time + 1e-7) % 1);
     let x = u.x + this.dx[i] - (team.deltaX || 0) * blend,
       z = u.z + this.dz[i] - (team.deltaZ || 0) * blend;
@@ -396,6 +468,12 @@ export class Battle {
       this.report(div.battalions[bn].name + " · " + action, "order");
       return true;
     }
+    signal(
+      this,
+      action === "Withdraw" ? "pull" : "copy",
+      div.commander + "  /  " + action + " acknowledged.",
+      p,
+    );
     p.order = action;
     for (const bn of div.battalions) bn.order = "Auto";
     for (const u of this.units) if (!u.side && u.sector === id) this.route(u);
@@ -486,7 +564,7 @@ export class Battle {
     if (
       !this.available(id) ||
       !Number.isFinite(x + z) ||
-      Math.max(Math.abs(x), Math.abs(z)) > 2400 ||
+      Math.max(Math.abs(x), Math.abs(z)) > 6000 ||
       this.truce > this.time
     )
       return false;
@@ -517,7 +595,7 @@ export class Battle {
           0,
           k ? "tank" : "apc",
           x + 16 * k,
-          Math.min(2600, z + 135),
+          Math.min(6000, z + 135),
           { x: x + 16 * k, z },
           10,
         );
@@ -526,6 +604,7 @@ export class Battle {
       heli.airlift = p.id;
     } else {
       p.ammo = p.fuel = 100;
+      signal(this, "supply", "Logistics  /  Resupply confirmed.", p);
       for (const v of this.vehicles)
         if (!v.side && dist(v, { x, z }) < 175) {
           v.fuel = 100;
@@ -538,10 +617,15 @@ export class Battle {
   recruit(id, n = 160) {
     let restored = 0;
     for (const u of this.units) {
-      if (u.side || u.sector !== id || u.n === 100) continue;
+      if (u.side || u.captured || u.sector !== id || u.n === 100) continue;
       for (let i = u.i; i < u.i + 100 && restored < n; i++)
         if (!this.hp[i]) {
           this.hp[i] = 100;
+          if (u.leader < 0) u.leader = i;
+          const sq = this.teams[Math.floor(i / 5)],
+            pl = u.platoons[Math.floor((i - u.i) / 25)];
+          if (sq.leader < 0) sq.leader = i;
+          if (pl.leader < 0) pl.leader = i;
           u.n++;
           this.alive[0]++;
           restored++;
@@ -556,18 +640,15 @@ export class Battle {
     return restored;
   }
   hurt(u, i, amount) {
-    if (!this.hp[i]) return;
-    this.hp[i] = Math.max(0, this.hp[i] - amount);
-    if (!this.hp[i]) {
-      this.alive[u.side]--;
-      u.n--;
-    }
+    hitSoldier(this, u, i, amount);
   }
   damageObject(v, amount) {
     if (v.hp <= 0) return;
     let before = v.hp;
     v.hp = Math.max(0, v.hp - amount);
     if (v.floors && before !== v.hp) {
+      if (before >= v.max * 0.45 && v.hp < v.max * 0.45)
+        this.emit("creak", { x: v.x, z: v.z });
       if (
         [0.68, 0.55, 0.45].some(
           (k) => before >= v.max * k && v.hp < v.max * k,
@@ -590,6 +671,19 @@ export class Battle {
     }
   }
   blast({ x, z, r, power, collateral = 1 }) {
+    const sector = this.closest({ x, z });
+    if (power >= 110 && dist({ x, z }, sector) < 155 && r >= 14) {
+      if (sector.power <= this.time)
+        this.report(sector.name + " · power lost", "alert");
+      sector.power = this.time + 85;
+    }
+    if (this.player) {
+      const d = dist(this.player, { x, z });
+      if (d < r * 3.2) {
+        this.player.deaf = this.time + Math.max(0.5, 4 - d / (r * 0.8));
+        this.player.shock = 1;
+      }
+    }
     this.emit("blast", { x, z, r, cut: collateral === 1 || r >= 20 });
     this.scars.push({ x, z, r, cut: collateral === 1 || r >= 20 });
     if (this.scars.length > 3200) this.scars.shift();
@@ -608,10 +702,10 @@ export class Battle {
         },
       );
     for (let u of this.units) {
-      if (!u.n || Math.abs(u.x - x) > r + 94 || Math.abs(u.z - z) > r + 94)
+      if (!u.n || Math.abs(u.x - x) > r + 152 || Math.abs(u.z - z) > r + 152)
         continue;
       for (let i = u.i; i < u.i + 100; i++) {
-        if (!this.hp[i]) continue;
+        if (!this.hp[i] || this.inCare[i] === 2) continue;
         this.position(u, i, pt);
         let d = Math.hypot(pt.x - x, pt.z - z);
         if (d < r) this.hurt(u, i, power * (1 - d / r) * (1 - u.cover * 0.5));
@@ -631,25 +725,11 @@ export class Battle {
           );
       }
     if (exposed) {
-      this.player.hurt = this.time;
-      this.player.hp = Math.max(
-        0,
-        this.player.hp - power * (1 - dist(this.player, { x, z }) / r),
-      );
+      injure(this, power * (1 - dist(this.player, { x, z }) / r));
     }
   }
   nearest(a, max) {
-    let best = null,
-      d = max * max;
-    for (let b of this.units) {
-      if (a.side === b.side || !b.n) continue;
-      let q = (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
-      if (q < d) {
-        d = q;
-        best = b;
-      }
-    }
-    return best;
+    return closestUnit(this, a, max, 1 - a.side);
   }
   logistics() {
     const t = this.time,
@@ -670,7 +750,8 @@ export class Battle {
         "alert",
       );
     for (let p of this.points) {
-      const link = this.hq.hp > 0 && (p.id !== 0 || this.bridgeUp);
+      const link =
+        p.power <= t && this.hq.hp > 0 && (p.id !== 0 || this.bridgeUp);
       const active =
         p.order === "Advance" ||
         this.divisions[p.id].battalions.some((q) => q.order === "Advance");
@@ -710,42 +791,65 @@ export class Battle {
         );
       }
       this.report("Reinforcements dispatched", "order");
+      signal(this, "arrive", "HQ  /  Reinforcements inbound.", this.bases[0]);
     }
   }
   think() {
     let r = this.rng,
       t = this.time;
+    rebuildGrid(this);
     const second = this.tick % 4 === 0,
       peace = this.truce > t;
-    if (second) this.logistics();
+    if (second) {
+      this.logistics();
+      assess(this);
+      care(this);
+    }
     if (this.player) localAI(this);
     for (let u of this.units) {
       if (!u.n) continue;
       const p = this.points[u.sector];
       if (second) {
+        commandTick(this, u);
+        if (!u.n) continue;
         this.formation(u);
-        const d = dist(u, p);
-        if (d < 185)
+        const d = Math.hypot(
+          u.x - p.x - this.divisions[u.division].battalions[u.bn].lane * 354,
+          u.z - p.z,
+        );
+        if (d < 210)
+          p.posts[u.bn].pressure[u.side] +=
+            u.n * (1 - d / 220) * (u.morale * 0.005 + 0.5);
+        if (d < 210)
           p.pressure[u.side] +=
             u.n *
             (1 - d / 256) *
             (u.side ? 1 : 0.78 + p.ammo * 0.0022) *
             (u.role === "special" ? 1.35 : 1);
       }
-      if (peace || t < u.ready) continue;
+      if (peace || t < u.ready || u.ammo < 1) continue;
       const sniper = u.role === "sniper";
       u.ready = t + (sniper ? 5 : 2.8) + r() * 3.5;
       const enemy = this.nearest(u, sniper ? 395 : 204);
       if (!enemy) continue;
       u.contact = t + 8;
+      u.ammo--;
       const strength =
+        (u.disoriented ? 0.58 : 1) *
+        (0.7 + u.morale * 0.003) *
         (u.side ? 1 : 0.32 + p.ammo * 0.0068) *
         (u.role === "special" ? 1.4 : 1);
       const n = Math.ceil(u.n * 0.019);
       for (let j = 0; j < n; j++) {
         const i = enemy.i + Math.floor(r() * 100),
           shooter = u.i + Math.floor(r() * 100);
-        if (!this.hp[i] || !this.hp[shooter]) continue;
+        if (
+          !this.hp[i] ||
+          !this.hp[shooter] ||
+          this.inCare[i] === 2 ||
+          this.inCare[shooter] === 2
+        )
+          continue;
         const a = this.position(u, shooter, {}),
           c = this.position(enemy, i, {});
         a.y = height(a.x, a.z) + 1.5;
@@ -764,7 +868,7 @@ export class Battle {
       }
     }
     for (let v of this.vehicles) {
-      if (v.hp <= 0 || v.player) continue;
+      if (v.hp <= 0 || v.player || v.kind === "ambulance") continue;
       let p = this.closest(v);
       if (second) {
         if (dist(v, p) < 155) p.pressure[v.side] += v.kind === "tank" ? 84 : 45;
@@ -815,7 +919,11 @@ export class Battle {
     }
     if (second && !peace && this.player?.hp > 0) {
       const p = this.closest(this.player);
-      if (dist(p, this.player) < 55) p.pressure[0] += 30;
+      for (const post of p.posts)
+        if (dist(post, this.player) < 55) {
+          p.pressure[0] += 30;
+          post.pressure[0] += 30;
+        }
     }
     if (second && !peace)
       for (let p of this.points) {
@@ -827,6 +935,10 @@ export class Battle {
           1,
         );
         let side = owner(p);
+        if (old !== side && side === 0) {
+          xp(this, 15);
+          signal(this, "secure", p.name + "  /  Sector secure.", p);
+        }
         if (old !== side)
           this.report(
             p.name +
@@ -851,6 +963,12 @@ export class Battle {
       this.score[0] + this.alive[0] / this.total
     ),
   ) {
+    if (this.win !== null) return;
+    this.career.wars++;
+    if (winner === 0) {
+      this.career.wins++;
+      xp(this, 75);
+    }
     this.win = winner;
     this.reason = reason;
     this.report(reason);
@@ -876,6 +994,8 @@ export class Battle {
         let d = dist(u, u.goal);
         if (d < 2) continue;
         let speed = u.speed;
+        if (!u.kind && d > 125 && !(u.contact > this.time)) speed *= 1.92;
+        if (!u.kind) speed *= 1 - u.fatigue * 0.003;
         if (u.kind) {
           if (u.fuel <= 0) continue;
           u.angle = Math.atan2(u.x - u.goal.x, u.z - u.goal.z);

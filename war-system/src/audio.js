@@ -1,3 +1,4 @@
+import clips from "./voices.js";
 // All voices are synthesized locally. Distances and stereo placement follow the camera.
 export class Sound {
   constructor() {
@@ -9,7 +10,19 @@ export class Sound {
       let c = (this.ctx = new AudioContext());
       this.out = c.createGain();
       const limiter = c.createDynamicsCompressor();
-      this.out.connect(limiter).connect(c.destination);
+      this.ears = c.createBiquadFilter();
+      this.ears.frequency.value = 19000;
+      this.out.connect(this.ears).connect(limiter).connect(c.destination);
+      this.clips = {};
+      for (const [k, data] of Object.entries(clips))
+        c.decodeAudioData(
+          Uint8Array.from(atob(data), (v) => v.charCodeAt(0)).buffer,
+        )
+          .then((buf) => (this.clips[k] = buf))
+          .catch(() => {});
+      this.layer("breath", 580, 0);
+      this.layer("ring", 2600, 0, "sine");
+      this.ring.src.frequency.value = 1850;
       this.noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate);
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -49,9 +62,35 @@ export class Sound {
     src.start();
     this[key] = { f, g, p, src };
   }
-  update(planes, vehicles, camera) {
+  update(planes, vehicles, camera, b) {
     if (!this.on) return;
-    const t = this.ctx.currentTime;
+    const t = this.ctx.currentTime,
+      v = b.player,
+      deaf = v && v.deaf > b.time;
+    this.ears.frequency.setTargetAtTime(deaf ? 1250 : 19000, t, 0.15);
+    this.ring.g.gain.setTargetAtTime(deaf ? 0.026 : 0, t, 0.18);
+    this.breath.g.gain.setTargetAtTime(
+      v ? (1 - v.stamina / 100) * (0.21 + 0.17 * Math.sin(t * 5)) : 0.0,
+      t,
+      0.08,
+    );
+    this.breath.f.frequency.setTargetAtTime(
+      550 + 170 * Math.sin(t * 5),
+      t,
+      0.1,
+    );
+    const x = camera.position.x,
+      z = camera.position.z;
+    this.enclosed = b.blocks
+      .get(Math.floor(x / 48) + 128 * Math.floor(z / 48))
+      ?.some(
+        (h) =>
+          h.hp > 0 &&
+          ((h.kind === "arcade" &&
+            Math.abs(x - h.x) < 3.1 &&
+            Math.abs(z - h.z) < 5) ||
+            (h.kind === "urban" && Math.hypot(x - h.x, z - h.z) < 11)),
+      );
     for (let [layer, objects] of [
       [this.jet, planes],
       [this.motor, vehicles],
@@ -95,9 +134,25 @@ export class Sound {
     const { d, pan } = this.position(e, camera),
       c = this.ctx,
       now = c.currentTime;
-    if (d > 720 || now - (this.last[e.type] ?? -1) < 0.073) return;
+    if (e.type === "voice") {
+      const buffer = this.clips[e.code];
+      if (!buffer) return;
+      const play = c.createBufferSource(),
+        filter = c.createBiquadFilter(),
+        g = c.createGain(),
+        p = c.createStereoPanner();
+      play.buffer = buffer;
+      filter.type = e.radio ? "bandpass" : "lowpass";
+      filter.frequency.value = e.radio ? 1580 : 5400;
+      p.pan.value = e.radio ? 0 : pan;
+      g.gain.value = e.radio ? 1.65 : 1.28;
+      play.connect(filter).connect(g).connect(p).connect(this.out);
+      play.start();
+      return;
+    }
+    if (d > 1700 || now - (this.last[e.type] ?? -1) < 0.073) return;
     this.last[e.type] = now;
-    const t = now + d / 550,
+    const t = now + d / 343,
       gain = 0.91 / (1 + d / 110);
     const voice = (when, length, volume, hz, end, osc = false) => {
       const start = t + when,
@@ -117,7 +172,25 @@ export class Sound {
       s.start(start);
       s.stop(start + length + 0.01);
     };
-    if (e.type === "rifle") {
+    if (e.type === "smolder") {
+      voice(0, 0.45, 0.12, 1600, 340);
+      return;
+    }
+    if (e.type === "glass") {
+      voice(0, 0.52, 0.42, 8700, 2450);
+      return;
+    }
+    if (e.type === "whiz") {
+      voice(0, 0.11, 0.46, 8600, 940);
+      voice(0.02, 0.15, 0.075, 1630, 360, true);
+    } else if (e.type === "creak") {
+      for (let j = 0; j < 6; j++)
+        voice(j * 0.084, 0.3, 0.46, 2200 - j * 250, 250);
+    } else if (e.type === "rifle") {
+      if (this.enclosed) {
+        voice(0.043, 0.23, 0.52, 4300, 670);
+        voice(0.102, 0.32, 0.37, 2970, 570);
+      } else voice(0.22, 0.62, 0.18, 1690, 330);
       voice(0, 0.16, 1.32, 7400, 980);
       voice(0.012, 0.24, 0.56, 211, 52, true);
       voice(0.06, 0.47, 0.39, 2160, 420);

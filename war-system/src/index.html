@@ -44,6 +44,11 @@
             /></svg
           >Deploy
         </button>
+        <button id="service" title="Service record and chain of command">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 5L12 11L21 5M3 11L12 17L21 11" /></svg
+          ><span id="serviceName">Service</span>
+        </button>
         <button id="campaign">
           <svg viewBox="0 0 24 24">
             <path d="M4 22V3Q8 0 13 4T21 4V15Q17 17 13 15T4 15" /></svg
@@ -93,7 +98,7 @@
             id="atlas"
             aria-label="Tactical map. Select a sector or click to issue support orders."
           ></canvas>
-          <div id="mapstamp"><i></i>TACTICAL MAP</div>
+          <div id="mapstamp"><i></i>12 KM × 12 KM</div>
           <div class="compass">
             N<svg viewBox="0 0 32 30">
               <path d="M16 2L26 28L16 22L6 28Z" fill="#e5f2f6" />
@@ -210,12 +215,18 @@
             <span id="reticle">+</span>
             <div id="telemetry"></div>
             <div class="combat" id="bearing"></div>
+            <div class="combat" id="way">▲</div>
+            <div class="combat" id="badge"></div>
             <div class="combat" id="healthBox">
-              <b id="health"></b><i><u id="vital"></u></i>
+              <b id="health"></b><i><u id="vital"></u></i
+              ><i><u id="endurance"></u></i>
             </div>
             <div class="combat" id="help">
-              <b>TAB</b> Command　 <b>RMB</b> Aim　 <b>R</b> Reload　
-              <b>B</b> Fire mode　 <b>C</b> Crouch　 <b>SHIFT</b> Sprint
+              <b>TAB</b> HQ　<b>1/2</b> Weapon　<b>Q/E</b> Lean　<b>C/Z</b> Low
+              / Prone　<b>SPACE</b> Climb　<b>R</b> Reload　<b>X</b> Treat　<b
+                >I</b
+              >
+              Inspect　<b>P</b> Pause
             </div>
           </div>
           <button id="expand" title="Open field view">
@@ -245,6 +256,9 @@
           <div id="supply"></div>
           <select aria-label="Chain of command" id="chain"></select>
           <div id="rank"></div>
+          <div class="extra">
+            <span id="readiness"></span><span id="postCount"></span>
+          </div>
           <div id="orders">
             <button>Advance</button><button>Hold</button
             ><button>Withdraw</button>
@@ -259,6 +273,7 @@
         </section>
       </aside>
     </main>
+    <div id="transmission"></div>
     <div id="notice" role="status"></div>
     <div class="mapframe glass">
       <canvas id="map" aria-label="Field map"></canvas>
@@ -312,6 +327,14 @@
         </select>
       </div>
       <div class="row">
+        <label for="light">Lighting</label
+        ><select id="light">
+          <option value="day">Day</option>
+          <option value="cycle">Day / night cycle</option>
+          <option value="night">Night</option>
+        </select>
+      </div>
+      <div class="row">
         <label for="rate">Battle speed</label
         ><select id="rate">
           <option value=".5">0.5×</option>
@@ -323,7 +346,10 @@
       <p>
         Deploy enters first person. Move with WASD, look with the mouse, hold
         right to aim and click left to shoot. B changes fire mode. R reloads.
-        Hold C to crouch. Tab or Esc returns to Command.
+        Hold Shift to sprint or C to crouch. Z toggles prone. Q and E lean.
+        Space climbs low walls. Use 1 and 2 for weapons, I to inspect, X for
+        first aid and F for field orders. P pauses. Tab or Esc returns to
+        Command.
       </p>
       <p>
         In Field, move with WASD. Hold Shift for speed. Drag to look, scroll to

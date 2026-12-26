@@ -1,18 +1,41 @@
 // Snapshots are local to this browser. The same seed and roster rebuild terrain and spatial indices.
 import { Battle, random } from "./battle.js";
-const key = "lv.ashen.3";
+const key = "lv.ashen.4";
 export function serialize(b) {
-  const { hp, dx, dz, local, blocks, events, rng, player, ...rest } = b;
+  const {
+    hp,
+    dx,
+    dz,
+    local,
+    grid,
+    inCare,
+    teams,
+    blocks,
+    events,
+    rng,
+    player,
+    ...rest
+  } = b;
   return JSON.stringify({
-    version: 3,
+    version: 4,
     rest,
+    care: Array.from(inCare),
+    squads: teams.map((q) => [
+      q.wx,
+      q.wz,
+      q.deltaX,
+      q.deltaZ,
+      q.leader,
+      q.disrupted || 0,
+      q.call || null,
+    ]),
     hp: Array.from(hp),
     randomState: rng.state(),
   });
 }
 export function restore(data) {
-  const { version, rest, hp, randomState } = JSON.parse(data);
-  if (version !== 3 || hp.length !== rest.total)
+  const { version, rest, hp, randomState, care, squads } = JSON.parse(data);
+  if (version !== 4 || hp.length !== rest.total)
     throw Error("Incompatible save");
   const b = new Battle(rest.total, rest.seed, rest.limit / 60);
   const buildings = b.houses;
@@ -21,12 +44,23 @@ export function restore(data) {
     Object.assign(buildings[i], rest.houses[i]);
   Object.assign(b, rest, { houses: buildings, events: [] });
   b.hp.set(hp);
+  b.inCare.set(care);
+  b.grid.clear();
   b.rng = random(randomState ?? b.seed);
   for (const v of b.vehicles) v.player = false;
   // Local team displacements are deterministic from elapsed simulation time.
   for (let j = 0; j < b.teams.length; j++) {
     const team = b.teams[j];
-    for (let k = j * 10; k < j * 10 + 10; k++) {
+    [
+      team.wx,
+      team.wz,
+      team.deltaX,
+      team.deltaZ,
+      team.leader,
+      team.disrupted,
+      team.call,
+    ] = squads[j];
+    for (let k = j * 5; k < j * 5 + 5; k++) {
       b.dx[k] += team.wx || 0;
       b.dz[k] += team.wz || 0;
     }
@@ -71,8 +105,10 @@ export function manage(b, p, act) {
         h.hp < h.max &&
         (h.kind === "bridge" || h.kind === "base" || b.closest(h) === p),
     );
-    if (!candidates.length) return "No damage in this sector";
+    if (!candidates.length && p.power <= b.time)
+      return "No damage in this sector";
     if (!pay(12)) return "Need 12 supply";
+    p.power = 0;
     for (let h of candidates
       .sort(
         (a, b) =>

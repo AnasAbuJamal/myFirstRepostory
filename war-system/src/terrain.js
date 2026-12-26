@@ -39,20 +39,27 @@ function raw(x, z) {
 }
 
 export const shore = (z) =>
-  1280 + 80 * Math.sin(z * 0.006) + 35 * Math.cos(z * 0.017);
+  5140 + 80 * Math.sin(z * 0.006) + 35 * Math.cos(z * 0.017);
 export const river = (z) =>
-  -756 + 63 * Math.sin(z * 0.005) + 34 * Math.cos(z * 0.012);
-export const bridges = [-606, 22, 636];
+  -2930 + 63 * Math.sin(z * 0.005) + 34 * Math.cos(z * 0.012);
+export const bridges = [-3620, -1850, -606, 22, 636, 1850, 3620];
 export function height(x, z) {
   const water = x - shore(z);
   if (water > 22) return -9;
   const channel = Math.abs(x - river(z));
   let y = raw(x, z);
-  if (x > 800)
+  // Blend the high-frequency hills into rolling terrain outside the pass.
+  const out = smooth(clamp((Math.hypot(x, z) - 380) / 720, 0, 1));
+  y = mix(
+    y,
+    11 + noise(x * 0.00145, z * 0.0018) * 47 + noise(x * 0.005, z * 0.005) * 6,
+    out,
+  );
+  if (x > 3630)
     y = mix(
       y,
       9 + 7 * noise(x * 0.009, z * 0.007),
-      smooth(clamp((x - 800) / 190, 0, 1)),
+      smooth(clamp((x - 3630) / 190, 0, 1)),
     );
   if (channel < 82) y = mix(-4, y, smooth(clamp((channel - 14) / 68, 0, 1)));
   if (water > -110) y = mix(y, -9, smooth(clamp((water + 110) / 132, 0, 1)));
@@ -64,9 +71,9 @@ export function floorAt(x, z) {
   return Math.max(x > shore(z) - 30 ? -1 : -100, height(x, z));
 }
 export const sectors = [
-  { x: -1050, z: 136, name: "Pine Ridge", control: 1 },
-  { x: -510, z: -294, name: "Northwatch", control: -1 },
+  { x: -3910, z: 420, name: "Pine Ridge", control: 1 },
+  { x: -1910, z: -610, name: "Northwatch", control: -1 },
   { x: 0, z: -115, name: "Ashen Pass", control: 0 },
-  { x: 550, z: 184, name: "Ironworks", control: 1 },
-  { x: 1040, z: -207, name: "Port Azure", control: -1 },
+  { x: 1930, z: 610, name: "Ironworks", control: 1 },
+  { x: 3880, z: -455, name: "Port Azure", control: -1 },
 ];

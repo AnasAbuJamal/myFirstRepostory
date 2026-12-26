@@ -39,23 +39,23 @@ test("jets release six bombs, direct blast wrecks armor and kills exposed troops
   assert.equal(b.shells.filter((s) => s.kind === "bomb").length, 6);
   b.blast({ ...v, r: 15, power: 250 });
   assert.ok(v.hp <= 0);
-  u.x = 2100;
-  u.z = 2100;
+  u.x = -5350;
+  u.z = 5200;
   const a = b.alive[0],
     before = u.n;
   assert.ok(before > 0);
-  b.blast({ ...u, r: 130, power: 500 });
+  b.blast({ ...u, r: 180, power: 500 });
   assert.equal(u.n, 0);
   assert.equal(b.alive[0], a - before);
   let n = b.alive[0];
-  b.blast({ ...u, r: 130, power: 500 });
+  b.blast({ ...u, r: 180, power: 500 });
   assert.equal(b.alive[0], n);
 });
 test("armor travels to its rally point and invalid orders consume no charges", () => {
   let b = new Battle(),
     n = b.vehicles.length;
   assert.ok(!b.command(2, Infinity, 1));
-  assert.ok(!b.command(2, 0, -3100));
+  assert.ok(!b.command(2, 0, -6100));
   assert.ok(b.command(2, 730, 0));
   assert.equal(b.vehicles.length, n + 3);
   tick(b, 15);
@@ -88,7 +88,7 @@ test("full battle reaches a locked outcome with consistent casualty totals", () 
 import { manage, serialize, restore } from "../src/campaign.js";
 test("formation uses independent irregular teams and disperses across all sectors", () => {
   let b = new Battle();
-  assert.equal(b.teams.length, 5000);
+  assert.equal(b.teams.length, 10000);
   assert.equal(new Set(b.units.map((u) => u.sector)).size, 5);
   assert.ok(Math.max(...b.dx) - Math.min(...b.dx) > 115);
   let x = b.dx[0] - b.dx[45];

@@ -1171,3 +1171,136 @@ body.deployed #notice {
     white-space: normal;
   }
 }
+.extra,
+#badge,
+.record {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 11px monospace;
+  color: #aec6cf;
+  gap: 6px;
+}
+.extra {
+  margin-top: 6px;
+  letter-spacing: -0.35px;
+}
+#postCount,
+.record b,
+#service {
+  color: var(--cyan);
+}
+.record {
+  border-bottom: 1px solid #ffffff18;
+  padding: 8px 0;
+  font: 14px Barlow;
+}
+#transmission {
+  position: fixed;
+  bottom: 23%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  background: #07131cdd;
+  color: #a9f0fa;
+  pointer-events: none;
+  border-left: 3px solid var(--cyan);
+  font: 14px Barlow;
+  z-index: 7;
+}
+#transmission:empty,
+.command #transmission {
+  display: none;
+}
+body.deployed #badge {
+  left: 3%;
+  top: 17px;
+  background: #0c1822b3;
+  padding: 7px 12px;
+  border-left: 2px solid var(--cyan);
+  font-size: 12px;
+}
+#healthBox #endurance {
+  background: #fbc468;
+}
+.deployed #visor:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse,
+    transparent 16%,
+    rgba(9, 13, 14, var(--shock, 0))
+  );
+}
+#continueWar {
+  width: 100%;
+  height: 38px;
+  margin: 12px 0;
+  color: var(--cyan);
+}
+@media (max-height: 810px) {
+  .command #feed {
+    height: 23vh;
+  }
+  #sector {
+    padding-block: 10px;
+  }
+  #sector .section-label {
+    margin-bottom: 6px;
+  }
+  #numbers {
+    margin-top: 9px;
+  }
+  #power {
+    margin-bottom: 9px;
+  }
+}
+@media (max-width: 1100px) {
+  #tabs button {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  body.deployed #help {
+    font-size: 11px;
+  }
+}
+@media (max-width: 870px) {
+  body.deployed #badge {
+    top: 55px;
+  }
+  #tabs #service svg {
+    display: none;
+  }
+}
+#action:has(.record) {
+  width: min(530px, 96vw);
+  padding: 18px 25px;
+}
+#action:has(.record) #content {
+  gap: 0;
+}
+#action:has(.record) .record {
+  padding: 5px 0;
+}
+#action:has(.record) p {
+  margin: 5px 0 9px;
+}
+#action:has(.record) h2 {
+  margin: 1px 0 3px;
+}
+#action:has(.record) #close {
+  margin-top: 2px;
+}
+#close {
+  position: sticky;
+  bottom: 0;
+}
+body.deployed #way {
+  top: 48px;
+  left: calc(50% - 7px);
+  font-size: 15px;
+  color: var(--gold);
+  width: 14px;
+  text-align: center;
+}

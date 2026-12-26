@@ -1,3 +1,4 @@
+import { injure, signal, range } from "./command.js";
 import { obstacle, sight, ducking } from "./city.js";
 import { height, clamp } from "./terrain.js";
 
@@ -19,10 +20,10 @@ export function localAI(b) {
   }
   add(p);
   for (const u of b.units) {
-    if (!u.n || Math.abs(u.x - p.x) > 255 || Math.abs(u.z - p.z) > 255)
+    if (!u.n || Math.abs(u.x - p.x) > 310 || Math.abs(u.z - p.z) > 310)
       continue;
     for (let i = u.i; i < u.i + 100; i++) {
-      if (!b.hp[i]) continue;
+      if (!b.hp[i] || b.inCare[i] === 2) continue;
       b.nominal(u, i, raw);
       if ((raw.x - p.x) ** 2 + (raw.z - p.z) ** 2 > 151 ** 2) continue;
       let s = crowd.get(i);
@@ -41,6 +42,45 @@ export function localAI(b) {
     if (s.time !== t) {
       crowd.delete(i);
       continue;
+    }
+    const squad = b.teams[Math.floor(i / 5)],
+      call = squad.call;
+    if (s.assist > t) {
+      s.gx = p.x;
+      s.gz = p.z;
+    } else if (
+      s.aid !== undefined &&
+      crowd.has(s.aid) &&
+      b.inCare[s.aid] === 1
+    ) {
+      s.gx = crowd.get(s.aid).x;
+      s.gz = crowd.get(s.aid).z;
+    } else if (call?.until > t && i >= call.first && i < call.first + call.n) {
+      s.gx = call.x + Math.sin(i * 3.8) * 6;
+      s.gz = call.z + Math.cos(i * 3.8) * 6;
+    } else if (s.u.contact > t && squad.task === "Cover") {
+      if (!s.cover || s.cover.until < t) {
+        let best = 21,
+          choice = null;
+        const consider = (o, w, l) => {
+          const d = range(o, s);
+          if (d >= best) return;
+          const x = o.x + clamp(s.x - o.x, -w, w),
+            z = o.z + (s.u.side ? -1 : 1) * (l + 0.88);
+          if (!obstacle(b, x, z)) {
+            best = d;
+            choice = { x, z, until: t + 4 };
+          }
+        };
+        for (const h of b.blocks.get(
+          Math.floor(s.x / 48) + 128 * Math.floor(s.z / 48),
+        ) || [])
+          if (h.hp > 0 && h.kind !== "bridge") consider(h, h.w, h.l);
+        for (const v of b.vehicles) if (!v.alt) consider(v, 1.8, 2.5);
+        s.cover = choice || { x: s.gx, z: s.gz, until: t + 2 };
+      }
+      s.gx = s.cover.x;
+      s.gz = s.cover.z;
     }
     // Commit to a corner while skirting an obstacle to avoid oscillating at walls.
     if (
@@ -115,10 +155,14 @@ export function localAI(b) {
     }
   }
   if (!candidates.length) return;
-  const target = { x: p.x, y: height(p.x, p.z) + p.eye - 0.12, z: p.z };
+  const target = {
+    x: p.viewX ?? p.x,
+    y: height(p.x, p.z) + p.eye - 0.12,
+    z: p.viewZ ?? p.z,
+  };
   candidates.sort((a, b) => a.d - b.d);
   for (const s of candidates) {
-    if (s.cool > t) continue;
+    if (s.cool > t || s.u.ammo < 1) continue;
     const a = {
       x: s.px,
       z: s.pz,
@@ -126,6 +170,9 @@ export function localAI(b) {
     };
     if (!sight(b, a, target)) continue;
     s.cool = t + 2.4;
+    p.shock = Math.min(1, (p.shock || 0) + 0.34);
+    signal(b, "down", "Squad  /  Incoming! Get down!", p, false);
+    b.emit("whiz", { x: p.x + (s.x > p.x ? 1 : -1), z: p.z });
     s.u.contact = t + 6;
     s.face = Math.atan2(s.x - p.x, s.z - p.z);
     p.incoming = t + 0.54 + b.rng() * 0.56;
@@ -134,7 +181,7 @@ export function localAI(b) {
       b.rng() <
       (p.sprinting ? 0.24 : p.eye < 1.3 ? 0.29 : 0.46) * (1 - s.d / 155)
     ) {
-      p.hp = Math.max(0, p.hp - 12 - Math.floor(b.rng() * 12));
+      injure(b, 12 + Math.floor(b.rng() * 12));
       p.hurt = t;
     }
     break;

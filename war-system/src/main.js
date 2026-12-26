@@ -1,3 +1,5 @@
+import { ranks, scopes, thresholds, signal } from "./command.js";
+import { history as warHistory, publish, applyWorld } from "./world.js";
 import * as T from "three";
 import { Battle, clamp, owner, supports } from "./battle.js";
 import { landscape, nature, height } from "./land.js";
@@ -31,8 +33,17 @@ const b =
       ? +params.get("duration")
       : 35,
   );
+let carry = false;
+try {
+  carry = sessionStorage.getItem("lv.next") === "yes";
+  sessionStorage.removeItem("lv.next");
+} catch {}
+if (carry && !resume && warHistory().theatre)
+  applyWorld(b, warHistory().theatre);
+let lightMode = "day",
+  deployment = 0;
 const scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(58, 1, 0.16, 10600),
+  cam = new T.PerspectiveCamera(58, 1, 0.16, 20000),
   ray = new T.Raycaster(),
   pointer = new T.Vector2();
 const keys = new Set(),
@@ -91,6 +102,8 @@ function point(a, f, mini = false) {
     target(a, f);
     return;
   }
+  a = clamp(a, -6000, 6000);
+  f = clamp(f, -6000, 5900);
   if (mini) {
     driver.leave();
     x = a;
@@ -100,6 +113,10 @@ function point(a, f, mini = false) {
   }
   const p = b.closest({ x: a, z: f });
   active = p.id;
+  const idx = p.posts.findIndex((q) => Math.hypot(a - q.x, f - q.z) < 138);
+  deployment = idx < 0 ? 0 : idx;
+  if (idx >= 0 && $("chain").dataset.id === String(active))
+    $("chain").value = idx === 0 ? "-1" : String(idx);
   if (Math.hypot(a - p.x, f - p.z) < 130) focus();
   else {
     x = a;
@@ -109,13 +126,32 @@ function point(a, f, mini = false) {
     alt = 25;
   }
   $("camlabel").textContent =
-    "CAM 0" + (active + 1) + "  /  " + p.name.toUpperCase();
+    "CAM 0" +
+    (active + 1) +
+    "  /  " +
+    p.name.toUpperCase() +
+    (deployment
+      ? "  ·  " + b.divisions[active].battalions[deployment].name.toUpperCase()
+      : "");
 }
 function focus() {
   const p = b.points[active];
   $("camlabel").textContent =
-    "CAM 0" + (active + 1) + "  /  " + p.name.toUpperCase();
-  if (active === 2) {
+    "CAM 0" +
+    (active + 1) +
+    "  /  " +
+    p.name.toUpperCase() +
+    (deployment
+      ? "  ·  " + b.divisions[active].battalions[deployment].name.toUpperCase()
+      : "");
+  if (deployment) {
+    const q = p.posts[deployment];
+    x = q.x + 2;
+    z = q.z + 118;
+    alt = 32;
+    pitch = 0.27;
+    yaw = 0.015;
+  } else if (active === 2) {
     x = 2;
     z = 96;
     alt = 5.7;
@@ -225,8 +261,27 @@ function hud(now) {
     );
     for (const [i, c] of div.battalions.entries())
       bn.add(new Option(c.name + " Battalion", i));
+    bn.value = deployment ? String(deployment) : "-1";
   }
+  bn.options[0].textContent =
+    "Division 0" + (active + 1) + "   /   Maj Gen. " + div.commander;
+  div.battalions.forEach(
+    (c, i) =>
+      (bn.options[i + 1].textContent =
+        c.name +
+        "   /   " +
+        (c.order === "Auto"
+          ? p.order === "Auto"
+            ? c.intent || "Patrol"
+            : p.order
+          : c.order) +
+        "   /   " +
+        (c.lane
+          ? Math.abs(c.lane * 354) + (c.lane > 0 ? " m E" : " m W")
+          : "Center")),
+  );
   const choice = +bn.value;
+  deployment = Math.max(0, choice);
   const current = div.battalions[choice]?.order ?? p.order;
   const roster = b.units.filter(
     (u) => u.division === active && (choice === -1 || u.bn === choice) && u.n,
@@ -239,6 +294,25 @@ function hud(now) {
     " troops  /  " +
     roster.filter((u) => u.state === "Reserve").length +
     " reserve";
+  const morale = Math.round(
+    roster.reduce((s, u) => s + u.morale * u.n, 0) / (count || 1),
+  );
+  $("readiness").textContent =
+    "Morale " +
+    morale +
+    "%   /   " +
+    (p.power > b.time
+      ? "Grid down " + Math.ceil(p.power - b.time) + "s"
+      : "Grid online");
+  $("postCount").textContent =
+    p.posts.filter((q) => owner(q) === 0).length + " / 5 held";
+  $("serviceName").textContent = ranks[b.career.rank];
+  $("transmission").textContent =
+    b.career.award > b.time
+      ? "PROMOTED  /  " + ranks[b.career.rank]
+      : b.transmission?.until > b.time
+        ? b.transmission.text
+        : "";
   for (const o of orders)
     o.classList.toggle("active", current === o.textContent);
   $("auto").classList.toggle("active", current === "Auto");
@@ -281,14 +355,39 @@ function hud(now) {
   if (v) {
     $("reticle").textContent = v.hit > b.time ? "×" : v.ads > 0.85 ? "·" : "+";
     $("reticle").style.color = v.hit > b.time && v.kill ? "#ff785e" : "white";
-    $("health").textContent = "HP  " + Math.ceil(v.hp);
+    $("health").textContent =
+      "HP  " +
+      Math.ceil(v.hp) +
+      "   /   " +
+      v.kits +
+      " kits" +
+      (v.wound ? "   ·   " + v.wound : "");
+    $("endurance").style.width = v.stamina + "%";
+    $("badge").textContent =
+      ranks[b.career.rank].toUpperCase() +
+      "   /   " +
+      b.career.xp +
+      " XP   ·   " +
+      (b.career.rank ? "F  " + scopes[b.career.rank] : "45 XP  →  Corporal");
+    $("visor").style.setProperty("--shock", v.shock * 0.48);
+    $("reticle").hidden = !!(
+      v.inspect > b.time ||
+      v.sprinting ||
+      v.reload ||
+      v.bandage ||
+      v.vault
+    );
+    const objective = p.posts[deployment];
+    const dir = Math.atan2(objective.x - v.x, v.z - objective.z) + yaw;
+    $("way").style.transform = "rotate(" + dir + "rad)";
+    $("way").title = "Post direction";
     $("vital").style.width = v.hp + "%";
     $("bearing").textContent =
       "ABCDE"[active] +
       "   /   " +
       p.name.toUpperCase() +
       "    ·    " +
-      Math.round(Math.hypot(v.x - p.x, v.z - p.z)) +
+      Math.round(Math.hypot(v.x - objective.x, v.z - objective.z)) +
       " M     /     " +
       String(
         Math.round((360 - (((yaw * 180) / Math.PI) % 360)) % 360),
@@ -346,6 +445,17 @@ function panel() {
     $("resume").hidden = true;
     $("points").textContent += " · " + b.reason;
     $("restart").textContent = "New battle";
+    if (!$("continueWar")) {
+      const persisted = publish(b);
+      const bt = document.createElement("button");
+      bt.id = "continueWar";
+      bt.textContent = persisted
+        ? "Continue campaign"
+        : "Campaign storage unavailable";
+      bt.disabled = !persisted;
+      bt.onclick = nextWar;
+      $("points").after(bt);
+    }
     if (!$("rebuild")) {
       let btn = document.createElement("button");
       btn.id = "rebuild";
@@ -356,7 +466,9 @@ function panel() {
           h.burn = 0;
         }
         b.damage++;
-        btn.textContent = save(b) ? "District restored" : "Storage unavailable";
+        btn.textContent = publish(b, true)
+          ? "District restored"
+          : "Storage unavailable";
       };
       $("points").after(btn);
     }
@@ -392,7 +504,9 @@ function deploy() {
   switchView(false);
   overhead = false;
   if (paused) togglePause();
-  const start = driver.enter(b.points[active]);
+  if ($("chain").dataset.id === String(active))
+    deployment = Math.max(0, +$("chain").value);
+  const start = driver.enter(b.points[active].posts[deployment]);
   yaw = start.yaw;
   pitch = start.pitch;
   document.body.classList.add("deployed");
@@ -411,6 +525,106 @@ function direct(action) {
     action,
     $("chain").dataset.id === String(active) ? +$("chain").value : -1,
   );
+}
+function nextWar() {
+  try {
+    sessionStorage.setItem("lv.next", "yes");
+  } catch {
+    notice("Storage unavailable");
+    return;
+  }
+  $("restart").click();
+}
+function dossier() {
+  const c = b.career,
+    div = b.divisions[active],
+    med = b.hospitals[active * 2],
+    units = b.units.filter((u) => u.division === active && u.n);
+  const next = thresholds[c.rank + 1];
+  const stat = (k) =>
+    Math.round(units.reduce((s, u) => s + u[k], 0) / (units.length || 1));
+  action(
+    "Service record",
+    ranks[c.rank] +
+      "  /  " +
+      c.xp +
+      " XP" +
+      (next
+        ? "   ·   " + (next - c.xp) + " XP to " + ranks[c.rank + 1]
+        : "   ·   Highest rank") +
+      ". Earn XP by defending posts on foot, making hits, capturing sectors and winning battles. " +
+      (c.rank
+        ? "Press F in Deploy to rally your " +
+          scopes[c.rank].toLowerCase() +
+          "."
+        : "Field orders unlock at Corporal."),
+    [],
+  );
+  const root = $("content");
+  const row = (a, f) => {
+    const el = document.createElement("div");
+    el.className = "record";
+    const score = document.createElement("b");
+    score.textContent = f;
+    el.append(a, score);
+    root.append(el);
+  };
+  row("Battles  /  Wins", c.wars + "  /  " + c.wins);
+  row("Confirmed eliminations", c.marks);
+  row(
+    "Army   ·   Gen. " + b.armies[0].commander,
+    b.alive[0].toLocaleString() + " active",
+  );
+  row(
+    "Division 0" + (active + 1) + "   ·   " + b.points[active].name,
+    "Maj Gen. " + div.commander,
+  );
+  row(
+    "Morale  /  Fear  /  Fatigue",
+    stat("morale") + "%  /  " + stat("fear") + "%  /  " + stat("fatigue") + "%",
+  );
+  row("Treated   /   Surrendered", b.rescued[0] + "  /  " + b.surrendered[0]);
+  row(
+    "Field hospital",
+    !b.houses[med.building].hp
+      ? "Destroyed"
+      : !b.vehicles[med.truck].hp
+        ? "Transport lost"
+        : med.patients.length
+          ? "Evacuating"
+          : med.waiting !== undefined
+            ? "Dispatched"
+            : "Ready",
+  );
+  for (const [i, bn] of div.battalions.entries()) {
+    const group = units.filter((u) => u.bn === i);
+    const label =
+      bn.order !== "Auto"
+        ? bn.order
+        : b.points[active].order !== "Auto"
+          ? b.points[active].order
+          : bn.intent || "Patrol";
+    row(
+      bn.name + "   ·   " + group.reduce((s, u) => s + u.n, 0),
+      label + "   /   " + bn.commander,
+    );
+  }
+  const a = units.find((u) => u.bn === deployment && u.line === 0) || units[0];
+  if (a) {
+    const officer = (n) => (n >= 0 ? "#" + (n + 1) : "Vacant");
+    row("Forward company", "Capt. " + officer(a.leader));
+    for (const pl of a.platoons)
+      row(
+        "Lt. " + officer(pl.leader) + "   ·   " + (pl.task || "Forming"),
+        b.teams
+          .slice(pl.start / 5, pl.start / 5 + 5)
+          .filter((q) => q.leader >= 0).length + " squads",
+      );
+  }
+  const hint = document.createElement("p");
+  hint.textContent =
+    "Each company has four platoons of 25, each with five squads of five. Choose a battalion under Sector Command to deploy at its post.";
+  root.append(hint);
 }
 function campaign() {
   const p = b.points[active];
@@ -435,6 +649,20 @@ function campaign() {
       Math.floor(b.stock) +
       " supply available.",
     [
+      ...(warHistory().theatre
+        ? [
+            [
+              "Continue last campaign",
+              "Replaces this battle",
+              () =>
+                action(
+                  "Continue campaign?",
+                  "Carry over territory, service rank, damage and wrecks from the last completed battle.",
+                  [["Continue", "New battle", nextWar]],
+                ),
+            ],
+          ]
+        : []),
       ["Recruit replacements", "10 supply", op("reinforce")],
       ["Repair zone and bridges", "12 supply", op("repair")],
       ["Meridian alliance", b.pact ? "Active" : "25 supply", op("pact")],
@@ -501,6 +729,24 @@ function controls() {
   $("field").onclick = $("expand").onclick = () => switchView(false);
   $("deploy").onclick = deploy;
   $("campaign").onclick = campaign;
+  $("service").onclick = dossier;
+  $("light").onchange = () => (lightMode = $("light").value);
+  $("chain").onchange = () => {
+    deployment = Math.max(0, +$("chain").value);
+    const q = b.points[active].posts[deployment];
+    x = q.x + 2;
+    z = q.z + (deployment ? 118 : 211);
+    alt = deployment ? 32 : 5.7;
+    pitch = deployment ? 0.27 : 0.141;
+    yaw = 0.015;
+    $("camlabel").textContent =
+      "0" +
+      (active + 1) +
+      " / " +
+      b.points[active].name.toUpperCase() +
+      "   ·   " +
+      b.divisions[active].battalions[deployment].name.toUpperCase();
+  };
   $("close").onclick = () => dialog.close();
   $("focus").onclick = () => atlas.focus(b.points[active]);
   $("plus").onclick = () => atlas.change(1.3);
@@ -539,13 +785,11 @@ function controls() {
         switchView(true);
         return;
       }
-      if (k === " ") {
-        e.preventDefault();
-        togglePause();
-      }
+      if (k === " ") e.preventDefault();
+      if (k === "p") togglePause();
       if (k === "m") $("sound").click();
       if (!paused && k === "r") driver.reload();
-      if (!paused && k === "b") driver.unit.auto = !driver.unit.auto;
+      if (!paused) driver.act(k, yaw);
       return;
     }
     if (e.target.tagName === "SELECT" && k !== "tab") return;
@@ -562,6 +806,8 @@ function controls() {
     if (k === "h") {
       driver.leave();
       active = 2;
+      deployment = 0;
+      $("chain").value = "-1";
       focus();
       atlas.reset();
       $("camlabel").textContent = "CAM 03 / ASHEN PASS";
@@ -602,7 +848,7 @@ function controls() {
   window.addEventListener("resize", resize);
   view.onwheel = (e) => {
     if (driver.unit) return;
-    alt = clamp(alt * Math.exp(e.deltaY * 0.0015), 2.3, 1150);
+    alt = clamp(alt * Math.exp(e.deltaY * 0.0015), 2.3, 4500);
     pitch = clamp(0.16 + alt * 0.0024, 0.16, 1.48);
   };
   view.oncontextmenu = (e) => e.preventDefault();
@@ -711,17 +957,17 @@ async function start() {
 
       alt = pose.y - height(x, z);
     } else if (!command) {
-      const move = dt * (keys.has("shift") ? 4 : 1) * (16 + 0.64 * alt),
+      const move = dt * (keys.has("shift") ? 4 : 1) * (16 + 1.8 * alt),
         f = (+keys.has("w") - keys.has("s")) * move,
         s = (+keys.has("d") - keys.has("a")) * move;
-      x = clamp(x - f * Math.sin(yaw) + s * Math.cos(yaw), -2500, 2500);
-      z = clamp(z - f * Math.cos(yaw) - s * Math.sin(yaw), -2500, 2500);
+      x = clamp(x - f * Math.sin(yaw) + s * Math.cos(yaw), -6000, 6000);
+      z = clamp(z - f * Math.cos(yaw) - s * Math.sin(yaw), -6000, 6000);
     }
     cam.position.set(x, height(x, z) + alt, z);
     cam.rotation.set(
       -(pose?.pitch ?? pitch) + fx.shake * 0.023 * Math.sin(77 * b.time),
       pose?.yaw ?? yaw,
-      0,
+      pose?.roll || 0,
       "YXZ",
     );
     cam.updateMatrixWorld();
@@ -739,7 +985,7 @@ async function start() {
         let d = alt / -v.y;
         for (let j = 0; j < 5; j++)
           d = (cam.position.y - height(x + v.x * d, z + v.z * d)) / -v.y;
-        if (d > 0 && d < 3500) {
+        if (d > 0 && d < 9200) {
           ring.visible = true;
           ring.position.copy(cam.position).addScaledVector(v, d);
           ring.scale.setScalar(supports[selected].r);
@@ -768,7 +1014,8 @@ async function start() {
       sun.position.copy(sun.target.position).add(new T.Vector3(-128, 92, -172));
       buildings();
       const planes = troops(cam);
-      sound.update(planes, b.vehicles, cam);
+      sound.update(planes, b.vehicles, cam, b);
+      land.lighting(b, lightMode);
       renderer.render(scene, cam);
       lastRender = now;
     }

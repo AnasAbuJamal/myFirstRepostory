@@ -164,7 +164,7 @@ export function trace(b, a, d, range = 320) {
     if (!u.n || Math.abs(u.x - a.x) > m + 105 || Math.abs(u.z - a.z) > m + 105)
       continue;
     for (let i = u.i; i < u.i + 100; i++) {
-      if (!b.hp[i]) continue;
+      if (!b.hp[i] || b.inCare[i] === 2) continue;
       b.position(u, i, pt);
       if (Math.abs((pt.x - a.x) * d.z - (pt.z - a.z) * d.x) > 0.42) continue;
       const y = height(pt.x, pt.z),
