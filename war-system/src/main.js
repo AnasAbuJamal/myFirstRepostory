@@ -1,3 +1,5 @@
+import { commandDesk } from "./command-ui.js";
+import { taskDrone, pose as dronePose } from "./recon.js";
 import { phase } from "./operations.js";
 import { transportLabel, link, canReach } from "./logistics.js";
 import { ranks, scopes, thresholds, signal } from "./command.js";
@@ -36,7 +38,9 @@ const b =
       : 35,
   );
 b.endless ??= !params.has("duration") || params.get("duration") === "open";
-let plotting = false;
+let plotting = false,
+  desk,
+  pendingChoice = 0;
 let carry = false;
 try {
   carry = sessionStorage.getItem("lv.next") === "yes";
@@ -89,6 +93,7 @@ function select(i) {
   plotting = false;
   selected = i === selected || !b.available(i) ? -1 : i;
   document.body.classList.toggle("aim", selected >= 0);
+  if (selected >= 0 && command) desk.show(2);
   noticeTime = 0;
 }
 function target(x, z) {
@@ -113,13 +118,15 @@ function target(x, z) {
     );
   }
 }
-function point(a, f, mini = false, jump = false) {
+function point(a, f, mini = false, jump = false, right = false) {
   if (!Number.isFinite(a + f)) return;
-  if (plotting) {
-    const bn =
-      $("chain").dataset.id === String(active) ? +$("chain").value : -1;
-    if (b.march(active, bn, a, f)) notice("Route set · Hold stops the march");
+  if (right && selected >= 0) {
+    select(-1);
+    return;
+  }
+  if (right || plotting) {
     plotting = false;
+    desk.march(a, f);
     return;
   }
   if (selected >= 0) {
@@ -130,68 +137,16 @@ function point(a, f, mini = false, jump = false) {
     deploy({ x: a, z: f });
     return;
   }
-  if (mini) {
-    driver.leave();
-    x = a;
-    z = f + 35;
-    yaw = 0;
-    return;
-  }
   const p = b.closest({ x: a, z: f });
-  active = p.id;
-  const idx = p.posts.findIndex((q) => Math.hypot(a - q.x, f - q.z) < 138);
-  deployment = idx < 0 ? 0 : idx;
-  if (idx >= 0 && $("chain").dataset.id === String(active))
-    $("chain").value = idx === 0 ? "-1" : String(idx);
-  if (Math.hypot(a - p.x, f - p.z) < 130) focus();
-  else {
-    x = a;
-    z = f + 68;
-    yaw = 0;
-    pitch = 0.32;
-    alt = 25;
-  }
-  $("camlabel").textContent =
-    "CAM 0" +
-    (active + 1) +
-    "  /  " +
-    p.name.toUpperCase() +
-    (deployment
-      ? "  ·  " + b.divisions[active].battalions[deployment].name.toUpperCase()
-      : "");
+  if (!mini && Math.hypot(a - p.x, f - p.z) < 150) {
+    desk.sector(p.id);
+    desk.show(0);
+    taskDrone(b, p.x, p.z);
+  } else taskDrone(b, a, f);
 }
 function focus() {
-  const p = b.points[active];
-  $("camlabel").textContent =
-    "CAM 0" +
-    (active + 1) +
-    "  /  " +
-    p.name.toUpperCase() +
-    (deployment
-      ? "  ·  " + b.divisions[active].battalions[deployment].name.toUpperCase()
-      : "");
-  if (deployment) {
-    const q = p.posts[deployment];
-    x = q.x + 2;
-    z = q.z + 118;
-    alt = 32;
-    pitch = 0.27;
-    yaw = 0.015;
-  } else if (active === 2) {
-    x = 2;
-    z = 96;
-    alt = 5.7;
-    yaw = 0.015;
-    pitch = 0.141;
-  } else {
-    x = p.x + 29;
-    z = p.z + 190;
-    alt = 58;
-    yaw = 0.15;
-    pitch = 0.35;
-  }
-  overhead = false;
-  $("mode").querySelector("span").textContent = "FIELD VIEW";
+  const p = b.points[active].posts[deployment];
+  taskDrone(b, p.x, p.z);
 }
 function resize() {
   const q = $("quality").selectedIndex;
@@ -207,7 +162,10 @@ function resize() {
 }
 function switchView(isCommand) {
   if (isCommand && driver.unit) {
-    if (driver.unit.hp > 0) noticeTime = 0;
+    if (driver.unit.hp > 0) {
+      noticeTime = 0;
+      taskDrone(b, driver.unit.x, driver.unit.z);
+    }
     document.body.classList.remove("deployed");
     if (document.pointerLockElement === view) document.exitPointerLock();
   }
@@ -236,6 +194,7 @@ function switchView(isCommand) {
     driver.leave();
   }
   command = isCommand;
+  if (command && selected >= 0) desk.show(2);
   drag = null;
   keys.clear();
   document.body.classList.toggle("command", command);
@@ -245,13 +204,7 @@ function switchView(isCommand) {
 }
 function mode() {
   if (command) switchView(false);
-  driver.leave();
-  overhead = !overhead;
-  alt = overhead ? 465 : 7;
-  pitch = overhead ? 1.22 : 0.195;
-  $("mode").querySelector("span").textContent = overhead
-    ? "AERIAL VIEW"
-    : "FIELD VIEW";
+  $("topDown").click();
 }
 function hud(now) {
   const timeText = b.endless
@@ -260,7 +213,7 @@ function hud(now) {
   $("timer").textContent = timeText;
   $("timer").title = b.endless ? "Elapsed time · Open-ended" : "Time remaining";
   $("resumeWalk").hidden = !b.lastFoot;
-  $("march").textContent = plotting ? "Cancel" : "March to";
+  $("march").textContent = plotting ? "Cancel" : "Move to";
   $("march").classList.toggle("active", plotting);
   $("phase").textContent = b.truce > b.time ? "Ceasefire" : b.phase;
   ["blue", "red"].forEach((id, i) => {
@@ -272,7 +225,8 @@ function hud(now) {
   let p = b.points[active],
     col = team(p),
     n = [0, 0];
-  for (const u of b.units) if (u.sector === active) n[u.side] += u.n;
+  for (const u of b.units)
+    if (u.duty === "field" && u.sector === active) n[u.side] += u.n;
   $("stock").textContent = "Supply " + Math.floor(b.stock) + " / 100";
   $("sectorId").textContent = "ABCDE"[active];
   $("sectorId").style.color = $("status").style.color =
@@ -286,7 +240,7 @@ function hud(now) {
   $("numbers").innerHTML =
     '<span class="blue">' +
     format(n[0]) +
-    ' friendly</span><span class="red">' +
+    ' in field</span><span class="red">' +
     p.contacts +
     (p.contacts === 1 ? " report" : " reports") +
     "</span>";
@@ -321,7 +275,7 @@ function hud(now) {
     );
     for (const [i, c] of div.battalions.entries())
       bn.add(new Option(c.name + " Battalion", i));
-    bn.value = deployment ? String(deployment) : "-1";
+    bn.value = String(pendingChoice);
   }
   bn.options[0].textContent =
     "Division 0" + (active + 1) + "   /   Maj Gen. " + div.commander;
@@ -342,18 +296,18 @@ function hud(now) {
   );
   const choice = +bn.value;
   deployment = Math.max(0, choice);
-  const current = div.battalions[choice]?.order ?? p.order;
+  const current =
+    desk.selected().length > 1 && choice >= 0
+      ? null
+      : (div.battalions[choice]?.order ?? p.order);
   const roster = b.units.filter(
-    (u) => u.division === active && (choice === -1 || u.bn === choice) && u.n,
+    (u) =>
+      u.duty === "field" &&
+      desk.selected().includes(u.division * 5 + u.bn) &&
+      u.n,
   );
   const count = roster.reduce((s, u) => s + u.n, 0);
-  $("rank").textContent =
-    roster.length +
-    " companies  /  " +
-    format(count) +
-    " troops  /  " +
-    roster.filter((u) => u.state === "Reserve").length +
-    " reserve";
+  desk.update();
   const morale = Math.round(
     roster.reduce((s, u) => s + u.morale * u.n, 0) / (count || 1),
   );
@@ -388,7 +342,7 @@ function hud(now) {
       $("entries").append(li);
     }
   }
-  if (!command)
+  if (!command && driver.unit)
     b.points.forEach((p, i) => {
       const a = new T.Vector3(p.x, height(p.x, p.z) + 15, p.z).project(cam),
         el = cameraIcons[i];
@@ -480,13 +434,16 @@ function hud(now) {
     $("notice").textContent = plotting
       ? "Click the map to set a destination · Esc cancels"
       : paused
-        ? "BATTLE PAUSED"
+        ? "PAUSED  ·  Plan movement orders"
         : selected >= 0
           ? "Select a target · " +
             supports[selected].name +
             "   /   Esc to cancel"
           : "";
-  if (!v) atlas.draw({ x, z, yaw }, active, plotting ? 6 : selected);
+  if (!v) {
+    atlas.draw({ x, z, yaw }, active, plotting ? 6 : selected);
+    desk.drawHud();
+  }
 }
 function togglePause() {
   paused = !paused;
@@ -625,12 +582,13 @@ function deploy(jump = null, previous = null) {
   } catch {}
 }
 function direct(action) {
-  plotting = false;
-  b.order(
-    active,
-    action,
-    $("chain").dataset.id === String(active) ? +$("chain").value : -1,
-  );
+  select(-1);
+  if (
+    +$("chain").value === -1 &&
+    desk.selected().every((i) => Math.floor(i / 5) === active)
+  )
+    b.order(active, action, -1);
+  else desk.direct(action);
 }
 function nextWar() {
   try {
@@ -816,7 +774,9 @@ function brief() {
     f = b.forward[active];
   const intel = Object.values(b.intel[0]).filter((c) => c.sector === active);
   const recent = intel.filter((c) => b.time - c.time < 10);
-  const troops = b.units.filter((u) => !u.side && u.n && u.sector === active);
+  const troops = b.units.filter(
+    (u) => !u.side && u.n && u.duty === "field" && u.sector === active,
+  );
   const moving = troops.filter(
     (u) => Math.hypot(u.goal.x - u.x, u.goal.z - u.z) > 4,
   ).length;
@@ -868,6 +828,7 @@ function brief() {
       () => {
         close();
         atlas.focus(where);
+        taskDrone(b, where.x, where.z);
         x = where.x;
         z = where.z + 37;
         alt = 16;
@@ -882,6 +843,7 @@ function brief() {
       () => {
         close();
         atlas.focus(f || p);
+        taskDrone(b, (f || p).x, (f || p).z);
       },
     ],
   ];
@@ -891,7 +853,9 @@ function brief() {
       recent.length ? "Updated" : "Last known",
       () => {
         close();
-        atlas.focus(intel.sort((a, c) => c.time - a.time)[0]);
+        const q = intel.sort((a, c) => c.time - a.time)[0];
+        atlas.focus(q);
+        taskDrone(b, q.x, q.z);
       },
     ]);
   if (!truck && b.available(5) && link(b, p, 0) === "Connected")
@@ -961,28 +925,15 @@ function controls() {
     select(-1);
     plotting = next;
   };
-  $("atlas").oncontextmenu = (e) => {
-    e.preventDefault();
-    select(-1);
-  };
   $("campaign").onclick = campaign;
   $("service").onclick = dossier;
   $("light").onchange = () => (lightMode = $("light").value);
   $("chain").onchange = () => {
-    deployment = Math.max(0, +$("chain").value);
-    const q = b.points[active].posts[deployment];
-    x = q.x + 2;
-    z = q.z + (deployment ? 118 : 211);
-    alt = deployment ? 32 : 5.7;
-    pitch = deployment ? 0.27 : 0.141;
-    yaw = 0.015;
-    $("camlabel").textContent =
-      "0" +
-      (active + 1) +
-      " / " +
-      b.points[active].name.toUpperCase() +
-      "   ·   " +
-      b.divisions[active].battalions[deployment].name.toUpperCase();
+    const k = +$("chain").value;
+    if (k < 0) {
+      desk.sector(active);
+      focus();
+    } else desk.choose([5 * active + k]);
   };
   $("close").onclick = () => dialog.close();
   $("focus").onclick = () => atlas.focus(b.points[active]);
@@ -1039,20 +990,22 @@ function controls() {
       e.preventDefault();
       switchView(!command);
     }
+    if (k === "r" && command) $("march").click();
     if (k === "v") mode();
     if (k === "m") $("sound").click();
     if (k === "h") {
       select(-1);
       driver.leave();
-      active = 2;
+      desk.sector(2);
       deployment = 0;
       $("chain").value = "-1";
       focus();
       atlas.reset();
-      $("camlabel").textContent = "CAM 03 / ASHEN PASS";
+      desk.optical(1);
     }
     if (k === "escape") {
       if (plotting || selected >= 0) select(-1);
+      else if (!command) switchView(true);
       else panel();
     }
     if (/^[1-6]$/.test(k)) select(Number(k) - 1);
@@ -1090,16 +1043,27 @@ function controls() {
   window.addEventListener("resize", resize);
   view.onwheel = (e) => {
     if (driver.unit) return;
-    alt = clamp(alt * Math.exp(e.deltaY * 0.0015), 2.3, 4500);
-    pitch = clamp(0.16 + alt * 0.0024, 0.16, 1.48);
+    e.preventDefault();
+    desk.optical(clamp(b.drone.zoom * (e.deltaY < 0 ? 2 : 0.5), 1, 4));
   };
-  view.oncontextmenu = (e) => e.preventDefault();
-  view.onpointerdown = (e) => {
-    if (driver.unit) return;
-    if (e.button === 2) {
+  view.oncontextmenu = (e) => {
+    e.preventDefault();
+    if (driver.unit || command) return;
+    if (selected >= 0) {
       select(-1);
       return;
     }
+    const pt = hit(
+      new T.Vector2(
+        (2 * e.offsetX) / view.clientWidth - 1,
+        1 - (2 * e.offsetY) / view.clientHeight,
+      ),
+    );
+    if (pt) point(pt.x, pt.z, false, false, true);
+  };
+  view.onpointerdown = (e) => {
+    if (driver.unit) return;
+    if (e.button !== 0) return;
     view.setPointerCapture(e.pointerId);
     drag = { a: e.clientX, f: e.clientY, yaw, pitch };
   };
@@ -1109,24 +1073,26 @@ function controls() {
       1 - (e.offsetY / view.clientHeight) * 2,
     );
     if (!drag) return;
-    yaw = drag.yaw - (e.clientX - drag.a) * 0.004;
-    pitch = clamp(drag.pitch + (e.clientY - drag.f) * 0.004, -0.9, 1.53);
+    b.drone.yaw = drag.yaw - (e.clientX - drag.a) * 0.004;
+    b.drone.pitch = clamp(
+      drag.pitch + (e.clientY - drag.f) * 0.004,
+      0.55,
+      1.56,
+    );
   };
   view.onpointercancel = () => (drag = null);
   view.onpointerup = (e) => {
     const d = drag;
     drag = null;
     if (!d || Math.hypot(d.a - e.clientX, d.f - e.clientY) > 6) return;
-    if (selected < 0) {
-      return;
-    }
+
     const pt = hit(
       new T.Vector2(
         (e.offsetX / view.clientWidth) * 2 - 1,
         1 - (e.offsetY / view.clientHeight) * 2,
       ),
     );
-    if (pt) target(pt.x, pt.z);
+    if (pt) point(pt.x, pt.z, true);
     else notice("Select a point on the terrain");
   };
 }
@@ -1149,7 +1115,22 @@ async function start() {
   fx.craters = b.scars
     .slice(-180)
     .map(({ x, z, r }) => ({ x, z, y: height(x, z), s: r }));
-  atlas = tacticalMap(b, $("atlas"), $("map"), point);
+  desk = commandDesk(b, {
+    active: () => active,
+    cancel: () => select(-1),
+    notice,
+    plot: () => $("march").click(),
+    plotting: () => plotting,
+    locate: (p) => atlas.focus(p),
+    change: (id, k) => {
+      active = id;
+      pendingChoice = k;
+      deployment = Math.max(0, k);
+      if ($("chain").dataset.id === String(id)) $("chain").value = String(k);
+    },
+  });
+  atlas = tacticalMap(b, $("atlas"), $("map"), point, desk);
+  desk.bind();
   driver = pilot(b, cam, scene, notice);
   controls();
   if (b.lastFoot) {
@@ -1163,6 +1144,7 @@ async function start() {
     $("camlabel").textContent = "LAST POSITION";
     atlas.center({ x, z });
   }
+  if (b.lastFoot) desk.sector(active, b.lastFoot.choice ?? 0);
   resize();
   const ring = new T.Mesh(
     new T.RingGeometry(0.945, 1, 64),
@@ -1209,12 +1191,31 @@ async function start() {
       z = pose.z;
 
       alt = pose.y - Math.max(-1, height(x, z));
-    } else if (!command) {
-      const move = dt * (keys.has("shift") ? 4 : 1) * (16 + 1.8 * alt),
-        f = (+keys.has("w") - keys.has("s")) * move,
-        s = (+keys.has("d") - keys.has("a")) * move;
-      x += -f * Math.sin(yaw) + s * Math.cos(yaw);
-      z -= f * Math.cos(yaw) + s * Math.sin(yaw);
+    } else {
+      const d = b.drone;
+      d.aspect = cam.aspect;
+      if (!command && delta) {
+        const f = +keys.has("w") - keys.has("s"),
+          s = +keys.has("d") - keys.has("a");
+        if (f || s) {
+          const move = (delta * (keys.has("shift") ? 135 : 60)) / d.zoom;
+          taskDrone(
+            b,
+            d.tx + move * (s * Math.cos(d.yaw) - f * Math.sin(d.yaw)),
+            d.tz - move * (f * Math.cos(d.yaw) + s * Math.sin(d.yaw)),
+          );
+        }
+      }
+      const q = dronePose(d);
+      x = q.x;
+      z = q.z;
+      alt = d.alt;
+      yaw = q.yaw;
+      pitch = q.pitch;
+      if (cam.fov !== q.fov) {
+        cam.fov = q.fov;
+        cam.updateProjectionMatrix();
+      }
     }
     cam.position.set(x, pose?.y ?? Math.max(-1, height(x, z)) + alt, z);
     land.update(x, z, alt);

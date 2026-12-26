@@ -111,7 +111,15 @@ test("repeated advance moves the division beyond six kilometres with separated g
   for (let i = 0; i < 17; i++) b.order(2, "Advance");
   const troops = b.units.filter((u) => u.division === 2);
   assert.ok(troops[0].goal.z < -8100);
-  assert.equal(new Set(troops.map((u) => JSON.stringify(u.goal))).size, 50);
+  const field = troops.filter((u) => u.duty === "field");
+  assert.equal(field.length, 15);
+  assert.equal(
+    new Set(field.map((u) => JSON.stringify(u.goal))).size,
+    field.length,
+  );
+  assert.ok(
+    troops.filter((u) => u.duty !== "field").every((u) => u.goal.z > -8000),
+  );
   assert.ok(b.command(2, 0, -6100));
   assert.ok(b.command(1, 37000, -50300));
   assert.equal(b.planes.at(-1).x, 37000);

@@ -25,25 +25,26 @@ test("five fronts have 25 distinct posts, 2,000 platoons and 10,000 real squads"
   assert.equal(b.points.flatMap((p) => p.posts).length, 25);
   assert.equal(b.units.flatMap((u) => u.platoons).length, 2000);
   assert.equal(new Set(b.teams.map((q) => q.start)).size, 10000);
-  const xs = b.units.map((u) => u.x),
-    zs = b.units.map((u) => u.z);
+  const deployed = b.units.filter((u) => u.duty === "field");
+  const xs = deployed.map((u) => u.x),
+    zs = deployed.map((u) => u.z);
   assert.ok(Math.max(...xs) - Math.min(...xs) > 9000);
-  assert.ok(Math.max(...zs) - Math.min(...zs) > 8000);
+  assert.ok(Math.max(...zs) - Math.min(...zs) > 3500);
   const counts = new Map();
-  for (const u of b.units)
+  for (const u of deployed)
     for (let i = u.i; i < u.i + 100; i++) {
       const { x, z } = b.position(u, i, {}),
         k = Math.floor(x / 100) + 512 * Math.floor(z / 100);
       counts.set(k, (counts.get(k) || 0) + 1);
     }
-  assert.ok(counts.size > 2500 && Math.max(...counts.values()) < 80);
+  assert.ok(counts.size > 1200 && Math.max(...counts.values()) < 50);
 });
 test("grid queries agree with a complete scan on both sides", () => {
   const b = new Battle();
   for (const u of b.units.filter((u, k) => k % 11 === 0)) {
     const d = (v) => Math.hypot(v.x - u.x, v.z - u.z);
     const brute = b.units
-      .filter((v) => u.side !== v.side && d(v) < 1100)
+      .filter((v) => u.side !== v.side && v.duty === "field" && d(v) < 1100)
       .sort((a, c) => d(a) - d(c))[0];
     assert.equal(b.nearest(u, 1100), brute ?? null);
   }
@@ -149,7 +150,9 @@ test("XP unlocks field commands and campaign settlement preserves ownership and 
   xp(b, 1050);
   assert.equal(b.career.rank, 6);
   assert.ok(fieldOrder(b));
-  assert.ok(b.units.filter((u) => !u.side).every((u) => u.call));
+  assert.ok(
+    b.units.filter((u) => !u.side && u.duty === "field").every((u) => u.call),
+  );
   const house = b.houses.find((h) => h.kind === "urban");
   b.damageObject(house, 999);
   b.points[1].control = 1;

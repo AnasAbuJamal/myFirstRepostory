@@ -1,5 +1,6 @@
 // Shared supply rules for both factions. A sector has a finite depot and one
 // dispatch slot. Deliveries use live vehicles that can be delayed or destroyed.
+import { serviceStrength } from "./forces.js";
 import { river, shore, eastBank, surface } from "./terrain.js";
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const supply = (p, side) => (side ? p.opposing : p);
@@ -96,6 +97,7 @@ export function dispatch(b, p, side, end = null) {
   Object.assign(v, start, {
     goal,
     sector: p.id,
+    speed: serviceStrength(b, p.id + 5 * side, "Transport") ? 26 : 22,
     delivery: !!end,
     parked: false,
     returning: false,
@@ -128,7 +130,7 @@ function unload(b, p, q, v) {
   }
   if (v.delivery) cache(b, v);
   for (const u of b.units)
-    if (u.side === side && u.n && dist(u, v) < 240)
+    if (u.duty === "field" && u.side === side && u.n && dist(u, v) < 240)
       u.ammo = Math.min(100, u.ammo + 35);
   for (const u of b.vehicles)
     if (

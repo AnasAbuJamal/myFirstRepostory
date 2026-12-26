@@ -21,7 +21,12 @@ export function localAI(b) {
   }
   add(p);
   for (const u of b.units) {
-    if (!u.n || Math.abs(u.x - p.x) > 310 || Math.abs(u.z - p.z) > 310)
+    if (
+      u.duty !== "field" ||
+      !u.n ||
+      Math.abs(u.x - p.x) > 310 ||
+      Math.abs(u.z - p.z) > 310
+    )
       continue;
     for (let i = u.i; i < u.i + 100; i++) {
       if (!b.hp[i] || b.inCare[i] === 2) continue;

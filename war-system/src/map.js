@@ -347,7 +347,7 @@ function background(c, x, z, w, h, sx, sy = sx) {
       world * sy,
     );
 }
-export function tacticalMap(b, el, mini, onPoint) {
+export function tacticalMap(b, el, mini, onPoint, desk) {
   atlas(b);
   let x = 15,
     z = -75,
@@ -391,23 +391,57 @@ export function tacticalMap(b, el, mini, onPoint) {
   el.onpointerdown = (e) => {
     if (e.button !== 0) return;
     el.setPointerCapture(e.pointerId);
-    drag = { mx: e.clientX, my: e.clientY, x, z };
+    drag = {
+      mx: e.clientX,
+      my: e.clientY,
+      x,
+      z,
+      ox: e.offsetX,
+      oy: e.offsetY,
+      box: e.ctrlKey || e.metaKey,
+    };
   };
   el.onpointermove = (e) => {
     if (!drag) return;
+    if (drag.box) {
+      desk.boxPick(drag.ox, drag.oy, e.offsetX, e.offsetY, false);
+      return;
+    }
     x = drag.x + (drag.mx - e.clientX) / s;
     z = drag.z + (drag.my - e.clientY) / s;
   };
-  el.onpointercancel = () => (drag = null);
-  el.onpointerup = (e) => {
-    if (drag && Math.hypot(drag.mx - e.clientX, drag.my - e.clientY) < 6)
-      onPoint(
-        x + (e.offsetX - w / 2) / s,
-        z + (e.offsetY - h / 2) / s,
-        false,
-        e.shiftKey,
-      );
+  el.onpointercancel = () => {
     drag = null;
+    desk.boxPick(0, 0, 0, 0, true);
+  };
+  let targeting = false;
+  el.oncontextmenu = (e) => {
+    e.preventDefault();
+    onPoint(
+      x + (e.offsetX - w / 2) / s,
+      z + (e.offsetY - h / 2) / s,
+      false,
+      false,
+      true,
+    );
+  };
+  el.onpointerup = (e) => {
+    const a = drag;
+    drag = null;
+    if (!a) return;
+    if (Math.hypot(a.mx - e.clientX, a.my - e.clientY) >= 6) {
+      if (a.box) desk.boxPick(a.ox, a.oy, e.offsetX, e.offsetY, true);
+      return;
+    }
+    desk.boxPick(0, 0, 0, 0, true);
+    if (!targeting && !e.shiftKey && desk.hit(e.offsetX, e.offsetY, a.box))
+      return;
+    onPoint(
+      x + (e.offsetX - w / 2) / s,
+      z + (e.offsetY - h / 2) / s,
+      false,
+      e.shiftKey,
+    );
   };
   mini.onclick = (e) =>
     onPoint(
@@ -429,7 +463,8 @@ export function tacticalMap(b, el, mini, onPoint) {
         ((z - miniZ + 6000) * h) / 12000,
       ];
       for (const u of b.units)
-        if (u.n && !u.side) circle(c, ...pt(u.x, u.z), 1.26, cyan);
+        if (u.duty === "field" && u.n && !u.side)
+          circle(c, ...pt(u.x, u.z), 1.26, cyan);
       for (const q of Object.values(b.intel[0]))
         circle(c, ...pt(q.x, q.z), 2, red);
       for (const p of b.points)
@@ -537,7 +572,7 @@ export function tacticalMap(b, el, mini, onPoint) {
       }
     const pt = {};
     for (let u of b.units) {
-      if (!u.n || u.side) continue;
+      if (u.duty !== "field" || !u.n || u.side) continue;
       let [a, f] = coord(u.x, u.z);
       if (a < -60 || a > w + 60 || f < -60 || f > h + 60) continue;
       const detail = zoom >= 4;
@@ -583,8 +618,7 @@ export function tacticalMap(b, el, mini, onPoint) {
           !["ambulance", "truck"].includes(v.kind)
         )
           draw(v, v.kind === "apc" ? "tank" : v.kind);
-      for (const u of b.units)
-        if (!u.side && u.n && u.i % 1300 === 0) draw(u, "infantry", 0.9);
+
       for (const v of b.planes)
         if (Math.abs(b.time - v.pass) < 11)
           draw(
@@ -786,7 +820,7 @@ export function tacticalMap(b, el, mini, onPoint) {
         if (seen.has(key)) continue;
         seen.add(key);
         const lead = b.units.find(
-          (u) => u.division === i && u.bn === bn && u.n,
+          (u) => u.division === i && u.bn === bn && u.n && u.duty === "field",
         );
         if (!lead) continue;
         const [a, f] = coord(q.x, q.z);
@@ -796,6 +830,7 @@ export function tacticalMap(b, el, mini, onPoint) {
         circle(c, a, f, 7, ink);
         circle(c, a, f, 5, color);
         circle(c, a, f, 2, ink);
+        if (zoom < 2 && desk.selected().length > 1) continue;
         const text =
           (q.whole ? "DIV 0" + (i + 1) : cmd.name.toUpperCase()) +
           "   /   " +
@@ -809,22 +844,8 @@ export function tacticalMap(b, el, mini, onPoint) {
         c.fillText(text, a, f - 20);
       }
     }
-    const [cx, cz] = coord(cam.x, cam.z);
-    c.save();
-    c.translate(cx, cz);
-    c.rotate(-cam.yaw);
-    const grad = c.createLinearGradient(0, 0, 0, -74);
-    grad.addColorStop(0, "#fff8");
-    grad.addColorStop(1, "#fff0");
-    c.fillStyle = grad;
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.lineTo(-42, -67);
-    c.lineTo(42, -67);
-    c.fill();
-    circle(c, 0, 0, 5, "white");
-    circle(c, 0, 0, 2, ink);
-    c.restore();
+    desk.map(c, coord, zoom, w, h, show);
+    targeting = selected >= 0;
     c.fillStyle = "#c7d4dd";
     c.font = "10px monospace";
     c.fillText(step + " m", 55, h - 21);

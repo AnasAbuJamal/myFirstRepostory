@@ -179,7 +179,12 @@ export function trace(b, a, d, range = 320) {
     }
   }
   for (const u of b.units) {
-    if (!u.n || Math.abs(u.x - a.x) > m + 105 || Math.abs(u.z - a.z) > m + 105)
+    if (
+      u.duty !== "field" ||
+      !u.n ||
+      Math.abs(u.x - a.x) > m + 162 ||
+      Math.abs(u.z - a.z) > m + 162
+    )
       continue;
     for (let i = u.i; i < u.i + 100; i++) {
       if (!b.hp[i] || b.inCare[i] === 2) continue;

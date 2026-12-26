@@ -559,7 +559,7 @@ export function army(scene, b, kit) {
   }
   const frustum = new T.Frustum(),
     vp = new T.Matrix4(),
-    bounds = new T.Sphere(new T.Vector3(), 156);
+    bounds = new T.Sphere(new T.Vector3(), 185);
   return (cam) => {
     frustum.setFromProjectionMatrix(
       vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
@@ -641,7 +641,7 @@ export function army(scene, b, kit) {
     let n = 0;
     const pt = {};
     for (let u of b.units) {
-      if (!u.n) continue;
+      if (!u.n || u.duty !== "field") continue;
       if (
         (u.x - cam.position.x) ** 2 + (u.z - cam.position.z) ** 2 >
         (1420 + cam.position.y * 3) ** 2
@@ -651,7 +651,9 @@ export function army(scene, b, kit) {
       bounds.center.set(u.x, cy, u.z);
       if (!frustum.intersectsSphere(bounds)) continue;
       let distance = bounds.center.distanceTo(cam.position);
-      let near = distance < 340;
+      const zoom = b.player ? 1 : b.drone.zoom;
+      const detailRadius = b.player ? 185 : Math.min(680, 375 * zoom);
+      let near = distance < detailRadius + 185;
       for (let i = u.i; i < u.i + 100; i++) {
         if (b.hp[i] === 0 || b.inCare[i] === 2) continue;
         b.position(u, i, pt);
@@ -661,7 +663,7 @@ export function army(scene, b, kit) {
           (x - cam.position.x) ** 2 +
           (z - cam.position.z) ** 2 +
           (cam.position.y - y) ** 2;
-        if (near && d2 < 185 ** 2) {
+        if (near && d2 < detailRadius ** 2) {
           if (d2 < 1.8 || !frustum.containsPoint(pos.set(x, y + 1, z)))
             continue;
           close.push({ x, y, z, u, i, d2 });
@@ -676,7 +678,8 @@ export function army(scene, b, kit) {
     }
     close.sort((a, b) => a.d2 - b.d2);
     for (const { x, y, z, u, i, d2 } of close) {
-      const detailed = d2 < 52 ** 2 && body.count < 180;
+      const detailed =
+        d2 < (b.player ? 52 : b.drone.zoom * 91) ** 2 && body.count < 180;
       if (detailed || mid.count < 1800) soldier(x, y, z, u, i, detailed);
       else {
         p[n] = x;

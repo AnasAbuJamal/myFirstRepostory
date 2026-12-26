@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
     />
-    <title>LumenVale • Shifting Lines</title>
+    <title>LumenVale • Drone Command</title>
     <!-- styles -->
   </head>
   <body class="command">
@@ -35,7 +35,7 @@
           <svg viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="8" />
             <path d="M12 1V7M12 17V23M1 12H7M17 12H23" /></svg
-          >Field
+          >Drone
         </button>
         <button id="deploy" title="Deploy infantry · Tab to return">
           <svg viewBox="0 0 24 24">
@@ -100,7 +100,7 @@
           ></canvas>
           <div id="mapstamp">
             <i></i><span id="location">OPEN FRONTIER</span
-            ><span class="jumpHint">SHIFT + CLICK TO TRAVEL</span>
+            ><span class="jumpHint">CLICK GROUND FOR DRONE</span>
           </div>
           <div class="compass">
             N<svg viewBox="0 0 32 30">
@@ -130,89 +130,112 @@
             </button>
           </div>
           <div id="legend">
-            <i class="blue"></i>Friendly<i class="red"></i>Last seen<i
-              class="gold"
-            ></i
-            >Contested
+            <i class="blue"></i>Select unit · Ctrl to group<i class="gold"></i
+            >Right-click to move<i class="red"></i>Last seen
           </div>
         </div>
-        <section id="support">
-          <div class="section-label">Fire support <span id="stock"></span></div>
-          <div class="cards">
-            <button data-id="0">
-              <kbd>1</kbd
-              ><svg viewBox="0 0 96 44">
-                <path
-                  d="M8 39 31 29 37 19 33 16 40 10 50 18 82 5 84 3 93 2 95 7 84 11 82 10 54 23 58 29 49 30 41 32 21 37 20 40Z"
-                />
-                <circle
-                  cx="41"
-                  cy="32"
-                  r="10"
-                  stroke="#171d20"
-                  stroke-width="2"
-                />
-                <circle cx="41" cy="32" r="4" fill="#262b2c" /></svg
-              ><span>BARRAGE</span><em></em>
+        <section id="deck" data-tab="0">
+          <div id="deckBar">
+            <div id="deckTabs">
+              <button class="active">Battalions</button
+              ><button>Rear support</button><button>Fire support</button>
+            </div>
+            <span id="strength"></span>
+          </div>
+          <div id="formations"></div>
+          <div id="jobs">
+            <button value="Transport">
+              Transport<small>Faster call-ups and trucks</small>
             </button>
-            <button data-id="1">
-              <kbd>2</kbd
-              ><svg viewBox="0 0 96 44">
-                <path
-                  transform="rotate(23 48 22)"
-                  d="M48 0Q52 2 53 15L80 29 80 33 54 27 53 35 62 40 62 43 49 40 47 40 34 43 34 40 43 35 42 27 16 33 16 29 43 15Q44 3 48 0Z"
-                /></svg
-              ><span>AIRSTRIKE</span><em></em>
+            <button value="Medical">
+              Medical<small>Faster field treatment</small>
             </button>
-            <button data-id="2">
-              <kbd>3</kbd
-              ><svg viewBox="0 0 96 44">
-                <path
-                  d="M13 25 19 20 33 19 30 14 38 10 42 10 42 7 53 7 53 9 60 9 65 14 92 14 92 17 65 17 59 20 75 23 82 29 76 29 69 38 24 38 15 30 10 30Z"
-                />
-                <path d="M20 29H73L68 35H26Z" fill="#252829" />
-                <g>
-                  <circle cx="29" cy="32" r="2" />
-                  <circle cx="37" cy="32" r="2" />
-                  <circle cx="45" cy="32" r="2" />
-                  <circle cx="53" cy="32" r="2" />
-                  <circle cx="61" cy="32" r="2" />
-                </g></svg
-              ><span>ARMOR</span><em></em>
-            </button>
-            <button data-id="3">
-              <kbd>4</kbd
-              ><svg viewBox="0 0 96 44">
-                <path
-                  d="M6 9L12 9L17 19L44 20L53 15H60V11H27V8H94V11H63V15H72Q82 15 90 28Q91 34 81 34H52L44 26L15 23L10 30H5L9 21ZM60 34H63V38H77V34H80V38H88V41H51V38H60Z"
-                /></svg
-              ><span>Airlift</span><em></em>
-            </button>
-            <button data-id="4">
-              <kbd>5</kbd
-              ><svg viewBox="0 0 96 44">
-                <path
-                  d="M5 27H23V21H31V15H38V8H41V15H45V21H51V12H55V4H58V12H64V22H72V19H84V21H75V25H93L81 37H18ZM16 40H84V42H16Z"
-                /></svg
-              ><span>Naval fire</span><em></em>
-            </button>
-            <button data-id="5">
-              <kbd>6</kbd
-              ><svg viewBox="0 0 96 44">
-                <path
-                  d="M10 13H57V32H43A8 8 0 0 0 28 32H10ZM61 17H74L86 28V33H79A8 8 0 0 0 64 33H61Z"
-                />
-                <circle cx="35" cy="35" r="6" />
-                <circle cx="71" cy="35" r="6" /></svg
-              ><span>Resupply</span><em></em>
+            <button value="Engineers">
+              Engineers<small>Restore crossings, hospitals and power</small>
             </button>
           </div>
+          <div id="jobInfo"></div>
+          <section id="support">
+            <div class="section-label">
+              Fire support <span id="stock"></span>
+            </div>
+            <div class="cards">
+              <button data-id="0">
+                <kbd>1</kbd
+                ><svg viewBox="0 0 96 44">
+                  <path
+                    d="M8 39 31 29 37 19 33 16 40 10 50 18 82 5 84 3 93 2 95 7 84 11 82 10 54 23 58 29 49 30 41 32 21 37 20 40Z"
+                  />
+                  <circle
+                    cx="41"
+                    cy="32"
+                    r="10"
+                    stroke="#171d20"
+                    stroke-width="2"
+                  />
+                  <circle cx="41" cy="32" r="4" fill="#262b2c" /></svg
+                ><span>BARRAGE</span><em></em>
+              </button>
+              <button data-id="1">
+                <kbd>2</kbd
+                ><svg viewBox="0 0 96 44">
+                  <path
+                    transform="rotate(23 48 22)"
+                    d="M48 0Q52 2 53 15L80 29 80 33 54 27 53 35 62 40 62 43 49 40 47 40 34 43 34 40 43 35 42 27 16 33 16 29 43 15Q44 3 48 0Z"
+                  /></svg
+                ><span>AIRSTRIKE</span><em></em>
+              </button>
+              <button data-id="2">
+                <kbd>3</kbd
+                ><svg viewBox="0 0 96 44">
+                  <path
+                    d="M13 25 19 20 33 19 30 14 38 10 42 10 42 7 53 7 53 9 60 9 65 14 92 14 92 17 65 17 59 20 75 23 82 29 76 29 69 38 24 38 15 30 10 30Z"
+                  />
+                  <path d="M20 29H73L68 35H26Z" fill="#252829" />
+                  <g>
+                    <circle cx="29" cy="32" r="2" />
+                    <circle cx="37" cy="32" r="2" />
+                    <circle cx="45" cy="32" r="2" />
+                    <circle cx="53" cy="32" r="2" />
+                    <circle cx="61" cy="32" r="2" />
+                  </g></svg
+                ><span>ARMOR</span><em></em>
+              </button>
+              <button data-id="3">
+                <kbd>4</kbd
+                ><svg viewBox="0 0 96 44">
+                  <path
+                    d="M6 9L12 9L17 19L44 20L53 15H60V11H27V8H94V11H63V15H72Q82 15 90 28Q91 34 81 34H52L44 26L15 23L10 30H5L9 21ZM60 34H63V38H77V34H80V38H88V41H51V38H60Z"
+                  /></svg
+                ><span>Airlift</span><em></em>
+              </button>
+              <button data-id="4">
+                <kbd>5</kbd
+                ><svg viewBox="0 0 96 44">
+                  <path
+                    d="M5 27H23V21H31V15H38V8H41V15H45V21H51V12H55V4H58V12H64V22H72V19H84V21H75V25H93L81 37H18ZM16 40H84V42H16Z"
+                  /></svg
+                ><span>Naval fire</span><em></em>
+              </button>
+              <button data-id="5">
+                <kbd>6</kbd
+                ><svg viewBox="0 0 96 44">
+                  <path
+                    d="M10 13H57V32H43A8 8 0 0 0 28 32H10ZM61 17H74L86 28V33H79A8 8 0 0 0 64 33H61Z"
+                  />
+                  <circle cx="35" cy="35" r="6" />
+                  <circle cx="71" cy="35" r="6" /></svg
+                ><span>Resupply</span><em></em>
+              </button>
+            </div>
+          </section>
         </section>
       </section>
       <aside>
         <div id="feed">
           <canvas id="view" aria-label="3D battlefield"></canvas>
           <div class="shade"></div>
+          <canvas id="sensor"></canvas>
           <div id="markers"></div>
           <div id="visor">
             <span id="reticle">+</span>
@@ -236,8 +259,8 @@
               Inspect　<b>U</b> Travel　<b>P</b> Pause
             </div>
           </div>
-          <button id="expand" title="Open field view">
-            <span><i></i> LIVE FEED</span
+          <button id="expand" title="Expand drone feed">
+            <span><i></i> UAV 01</span
             ><svg viewBox="0 0 24 24">
               <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15" />
             </svg>
@@ -266,10 +289,38 @@
             <span id="situation">Quiet</span
             ><span id="logistics">Connected</span><b>REPORT ›</b>
           </button>
+          <div id="pick">
+            <b id="selection"></b
+            ><button
+              id="multi"
+              title="Select several battalions"
+              aria-pressed="false"
+            >
+              + Group</button
+            ><button id="locate">Locate</button>
+          </div>
           <select aria-label="Chain of command" id="chain"></select>
           <div id="rank"></div>
           <div class="extra">
             <span id="readiness"></span><span id="postCount"></span>
+          </div>
+          <div id="reinforce">
+            <select
+              id="specialty"
+              aria-label="Reserve company type"
+              title="Company to call up"
+            >
+              <option value="any">Any reserve</option>
+              <option value="sniper">Snipers</option>
+              <option value="scout">Scouts</option>
+              <option value="special">Special forces</option>
+              <option value="infantry">Infantry</option></select
+            ><button
+              id="escort"
+              title="Assign an AI tank or APC from this sector"
+            >
+              Attach armor
+            </button>
           </div>
           <div id="orders">
             <button title="Extend the route by 500 metres">Advance</button
@@ -277,8 +328,9 @@
           </div>
           <div id="routes">
             <button id="march" title="Select a destination on the map">
-              March to</button
-            ><button id="auto">Automatic</button>
+              Move to</button
+            ><button id="callup">Call reserves</button
+            ><button id="auto">Auto</button>
           </div>
         </section>
         <section id="radio">
@@ -294,14 +346,23 @@
     <div class="mapframe glass">
       <canvas id="map" aria-label="Field map"></canvas>
     </div>
+    <div id="flight">
+      <button id="follow">Track</button>
+      <div id="optics">
+        <button value="1">1×</button><button value="2">2×</button
+        ><button value="4">4×</button>
+      </div>
+      <button id="topDown">Top down</button
+      ><button id="moveFromAir">Move</button>
+    </div>
     <div id="camera">
       <button class="glass" id="mode">
         <svg viewBox="0 0 24 24">
           <path d="M3 8H7L9 5H15L17 8H21V19H3Z" />
           <circle cx="12" cy="13" r="3.5" /></svg
-        ><span>FIELD VIEW</span><kbd>V</kbd>
+        ><span>Angle</span><kbd>V</kbd>
       </button>
-      <div class="hint">DRAG TO LOOK &nbsp; · &nbsp; SCROLL TO ZOOM</div>
+      <div class="hint">WASD PAN · DRAG TO ROTATE · WHEEL TO ZOOM</div>
     </div>
     <dialog id="action">
       <small>LUMENVALE / ASHEN PASS</small>
@@ -382,19 +443,22 @@
         Red rings show sightings for 36 seconds. S marks trucks and H marks
         airlifts. Open REPORT to follow supplies or locate a contact. U toggles
         travel. Cross water and obstacles without fighting. Hold Shift for speed
-        or press G for auto-run. Shift-click the map to travel anywhere. March
-        to sets a destination for the selected formation. Advance extends it by
-        500 m.
+        or press G for auto-run. Shift-click the map to travel anywhere. Move to
+        sets a destination for the selected formation. Advance extends it by 500
+        m.
       </p>
       <p>
-        In Field, move with WASD. Hold Shift for speed. Drag to look, scroll to
-        change altitude or click the map to travel. V switches views. H returns
-        to the pass. Tab returns to Command.
+        In Drone, pan with WASD, drag to rotate and scroll to zoom. V switches
+        between oblique and overhead views. Click terrain to inspect it. Use
+        Track to follow a battalion. H returns to the pass and Tab returns to
+        Command.
       </p>
       <p>
-        Click a sector on the command map to direct its forces. Select support
-        with 1–6, then click the ground or map. Right-click or Esc cancels.
-        Explosions damage both sides. M toggles sound. Space pauses.
+        Select a battalion by its map label or card. Ctrl-click adds a unit.
+        Ctrl-drag selects a group. Right-click moves the selection. Click open
+        ground to send the drone. Shift-click to travel on foot. Select fire
+        support with 1–6, then click the ground or map. Right-click or Esc
+        cancels. Explosions damage both sides. M toggles sound. Space pauses.
       </p>
       <footer>
         <button id="restart">Restart battle</button

@@ -11,7 +11,7 @@ function sample(b) {
     z1 = -Infinity;
   for (const u of b.units)
     for (let i = u.i; i < u.i + 100; i++)
-      if (b.hp[i] && b.inCare?.[i] !== 2) {
+      if ((!u.duty || u.duty === "field") && b.hp[i] && b.inCare?.[i] !== 2) {
         const { x, z } = b.position(u, i, pt);
         const key = Math.floor(x / 100) + Math.floor(z / 100) * 512;
         counts.set(key, (counts.get(key) || 0) + 1);

@@ -28,6 +28,8 @@ import {
   xp,
 } from "./command.js";
 import { district, footprint, sight } from "./city.js";
+import { initializeForces, staffTick } from "./forces.js";
+import { initDrone, moveDrone, scanDrone } from "./recon.js";
 import { localAI } from "./infantry.js";
 import {
   random,
@@ -136,7 +138,7 @@ export class Battle {
         let flank = lane * 370 + (r() - 0.5) * (company ? 235 : 68),
           depth =
             79 +
-            company * 366 +
+            company * 535 +
             Math.abs(lane) * 32 +
             r() * (company ? 190 : 40);
         if (j === 0) {
@@ -175,7 +177,7 @@ export class Battle {
         this.units.push(u);
         for (let a = 0; a < 4; a++) {
           const angle = u.phase + a * 1.57,
-            rr = 45 + r() * 21;
+            rr = 66 + r() * 28;
           const pl = {
             start: i + a * 25,
             leader: i + a * 25,
@@ -186,7 +188,7 @@ export class Battle {
           u.platoons.push(pl);
           for (let k = 0; k < 5; k++) {
             const theta = k * 2.4 + pl.phase,
-              rad = 12 + r() * 17,
+              rad = 19 + r() * 24,
               first = pl.start + 5 * k;
             const sq = {
               start: first,
@@ -203,7 +205,7 @@ export class Battle {
             };
             this.teams.push(sq);
             for (let l = 0; l < 5; l++) {
-              const d = 5 + r() * 10,
+              const d = 8 + r() * 13,
                 q = l * 2.39 + sq.phase;
               this.dx[first + l] = sq.x + Math.cos(q) * d;
               this.dz[first + l] = sq.z + Math.sin(q) * d;
@@ -260,6 +262,8 @@ export class Battle {
     }
     for (let z of bridges) this.house(river(z), z, "bridge", 1, 240);
     for (let h of this.bases) this.house(h.x, h.z, "base", 3, 560);
+    initializeForces(this);
+    initDrone(this);
     setup(this);
     this.blocks = new Map();
     for (const h of this.houses) {
@@ -301,6 +305,7 @@ export class Battle {
     return this.houses.find((h) => h.kind === "base" && h.z > 0);
   }
   route(u) {
+    if (u.duty && u.duty !== "field") return;
     const p = this.points[u.sector],
       t = this.time,
       dir = sign(u.side);
@@ -325,14 +330,16 @@ export class Battle {
     u.line = line;
     const wave = Math.sin(t * 0.017 + u.phase);
     let depth =
-      46 + line * 366 + Math.abs(command.lane) * 13 + wave * (line ? 78 : 24);
+      46 + line * 535 + Math.abs(command.lane) * 13 + wave * (line ? 78 : 24);
+    if (u.arrive && line > 1)
+      depth = 235 + Math.max(0, line - 3) * 355 + wave * 45;
     if (order === "Advance") depth -= line === 0 ? 61 : 36;
     if (order === "Hold") depth += 20;
     if (u.role === "sniper") depth += 48;
     if (u.role === "special") depth -= 25;
     const pull = order === "Withdraw" || u.retreat > t || u.ammo < 4;
     if (pull) depth += 320;
-    if (line === 1 && command.contact > t && !pull) depth -= 162;
+    if (line === 1 && command.contact > t && !pull) depth -= 193;
     u.state = pull ? "Withdraw" : line > 1 ? "Reserve" : order;
     u.goal = {
       x: clamp(
@@ -358,9 +365,12 @@ export class Battle {
     if (command.destination) {
       const q = command.destination;
       const lateral =
+        (u.arrive ? (u.line % 2 ? -162 : 162) : 0) +
         (q.whole ? command.lane * 370 : 0) +
         (u.company ? u.flank - command.lane * 370 : 0);
-      const depth = u.company * 290;
+      const depth = u.arrive
+        ? 180 + Math.max(0, u.line - 3) * 350
+        : u.company * 375;
       u.goal = {
         x: q.x + q.cos * lateral - q.sin * depth,
         z: q.z + q.sin * lateral + q.cos * depth,
@@ -378,6 +388,7 @@ export class Battle {
       u.goal = { ...u.regroup };
       u.state = "Regroup";
     } else u.regroup = null;
+
     u.update = t + 6 + this.rng() * 4;
   }
   // Teams move on separate paths around their company. Ten soldiers share a path,
@@ -495,7 +506,9 @@ export class Battle {
     const group = this.units.filter(
       (u) => u.division === id && (whole || u.bn === bn),
     );
-    const lead = group.find((u) => u.n);
+    const lead =
+      group.find((u) => u.n && u.duty === "field") ||
+      group.find((u) => u.n && u.duty !== "support");
     if (!lead) return false;
     objective(this, id, bn, x, z);
     const bearing = heading ?? Math.atan2(x - lead.x, lead.z - z);
@@ -851,7 +864,12 @@ export class Battle {
         },
       );
     for (let u of this.units) {
-      if (!u.n || Math.abs(u.x - x) > r + 152 || Math.abs(u.z - z) > r + 152)
+      if (
+        u.duty !== "field" ||
+        !u.n ||
+        Math.abs(u.x - x) > r + 184 ||
+        Math.abs(u.z - z) > r + 184
+      )
         continue;
       for (let i = u.i; i < u.i + 100; i++) {
         if (!this.hp[i] || this.inCare[i] === 2) continue;
@@ -921,14 +939,16 @@ export class Battle {
     const second = this.tick % 4 === 0,
       peace = this.truce > t;
     if (second) {
+      staffTick(this);
       this.logistics();
       assess(this);
       operations(this);
       care(this);
     }
+    if (this.tick % 2 === 0) scanDrone(this);
     if (this.player) localAI(this);
     for (let u of this.units) {
-      if (!u.n) continue;
+      if (!u.n || u.duty !== "field") continue;
       const p = this.points[u.sector];
       if (second) {
         commandTick(this, u);
@@ -1088,7 +1108,13 @@ export class Battle {
         note(this, v.side, enemy);
       }
       if (
-        this.units.some((u) => u.n && u.side === v.side && dist(u, enemy) < 55)
+        this.units.some(
+          (u) =>
+            u.duty === "field" &&
+            u.n &&
+            u.side === v.side &&
+            dist(u, enemy) < 55,
+        )
       )
         continue;
       let spread = enemy.kind ? 12 : 104,
@@ -1160,6 +1186,7 @@ export class Battle {
   step(dt) {
     if (this.win !== null) return;
     this.time += dt;
+    moveDrone(this, dt);
     for (let list of [this.units, this.vehicles])
       for (let u of list) {
         if (u.crashing) {
@@ -1174,7 +1201,14 @@ export class Battle {
           }
           continue;
         }
-        if (u.n === 0 || u.hp <= 0 || u.kind === "gun" || u.player) continue;
+        if (
+          (u.duty && u.duty !== "field") ||
+          u.n === 0 ||
+          u.hp <= 0 ||
+          u.kind === "gun" ||
+          u.player
+        )
+          continue;
         if (u.parked) continue;
         if (u.detour && (dist(u, u.detour) < 2.4 || this.time > u.detour.until))
           delete u.detour;

@@ -42,14 +42,19 @@ function observe(b) {
     p.contacts = 0;
   }
   for (const u of b.units) {
-    if (!u.n || (u.i / 100 + b.tick / 4) % 5 !== 0) continue;
-    const e = b.nearest(u, 330);
+    if (u.duty !== "field" || !u.n || (u.i / 100 + b.tick / 4) % 5 !== 0)
+      continue;
+    const e = b.nearest(
+      u,
+      u.role === "scout" ? 540 : u.role === "sniper" ? 410 : 330,
+    );
     if (e && visible(b, u, e)) note(b, u.side, e);
   }
   if (b.player)
     for (const u of b.units)
       if (
         u.side &&
+        u.duty === "field" &&
         u.n &&
         distance(u, b.player) < 215 &&
         visible(b, b.player, u)
@@ -66,7 +71,12 @@ export function registerContact(b, observer, target, point) {
 function relief(b, division, cmd, bn) {
   if (cmd.destination || cmd.order !== "Auto" || cmd.relief > b.time) return;
   const rows = b.units.filter(
-    (u) => u.division === division && u.bn === bn && u.n && !u.halt,
+    (u) =>
+      u.division === division &&
+      u.bn === bn &&
+      u.duty === "field" &&
+      u.n &&
+      !u.halt,
   );
   if (rows.length < 2) return;
   const lead = rows.reduce((a, u) => (a.line < u.line ? a : u));
@@ -144,7 +154,7 @@ function objectives(b) {
     let blue = 0,
       red = 0;
     for (const u of b.units)
-      if (u.n && distance(u, f) < 230) {
+      if (u.duty === "field" && u.n && distance(u, f) < 230) {
         if (u.side) red += u.n;
         else blue += u.n;
       }
@@ -199,7 +209,13 @@ function director(b, side) {
       (q) =>
         q.sector === p.id &&
         t - q.time < 5 &&
-        !b.units.some((u) => u.side === side && u.n && distance(u, q) < 112) &&
+        !b.units.some(
+          (u) =>
+            u.side === side &&
+            u.duty === "field" &&
+            u.n &&
+            distance(u, q) < 112,
+        ) &&
         !(side === 0 && b.player && distance(b.player, q) < 112),
     );
     if (open) {
@@ -241,11 +257,20 @@ function director(b, side) {
     const near = b.points[report.sector];
     if (distance(near, report) < 385 || distance(near, report) > 3600) continue;
     const div = report.sector + 5 * side;
-    if (b.units.some((u) => u.division === div && u.n && u.response?.until > t))
+    if (
+      b.units.some(
+        (u) =>
+          u.division === div &&
+          u.duty === "field" &&
+          u.n &&
+          u.response?.until > t,
+      )
+    )
       continue;
     const u = b.units.find(
       (u) =>
         u.division === div &&
+        u.duty === "field" &&
         u.line > 0 &&
         u.n > 55 &&
         u.ammo > 24 &&

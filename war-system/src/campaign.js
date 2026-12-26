@@ -1,3 +1,5 @@
+import { initializeForces } from "./forces.js";
+import { initDrone } from "./recon.js";
 import { initLogistics } from "./logistics.js";
 import { initialize } from "./operations.js";
 // Snapshots are local to this browser. The same seed and roster rebuild terrain and spatial indices.
@@ -45,6 +47,8 @@ export function restore(data) {
   for (let i = 0; i < buildings.length; i++)
     Object.assign(buildings[i], rest.houses[i]);
   Object.assign(b, rest, { houses: buildings, events: [] });
+  initializeForces(b, true);
+  initDrone(b);
   initialize(b);
   initLogistics(b);
   b.hp.set(hp);

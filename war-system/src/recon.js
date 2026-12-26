@@ -1,0 +1,122 @@
+import { height } from "./terrain.js";
+import { sight } from "./city.js";
+import { note } from "./operations.js";
+import { fieldLead } from "./forces.js";
+
+export function initDrone(b) {
+  b.drone ??= {
+    x: 0,
+    z: 52,
+    tx: 0,
+    tz: -115,
+    alt: 225,
+    yaw: 0,
+    pitch: 0.93,
+    zoom: 1,
+    follow: -1,
+    tracks: [],
+    scan: -1,
+    aspect: 1.5,
+  };
+}
+export function taskDrone(b, x, z, follow = -1) {
+  if (!Number.isFinite(x + z)) return;
+  const d = b.drone;
+  d.tx = x;
+  d.tz = z;
+  d.follow = follow;
+}
+export function pose(d) {
+  const y = Math.max(-1, height(d.x, d.z)) + d.alt;
+  return {
+    x: d.x,
+    z: d.z,
+    y,
+    yaw: d.yaw,
+    pitch: d.pitch,
+    fov: (2 * Math.atan(0.43 / d.zoom) * 180) / Math.PI,
+  };
+}
+export function droneGoal(d) {
+  const offset = d.alt / Math.tan(d.pitch);
+  return {
+    x: d.tx + Math.sin(d.yaw) * offset,
+    z: d.tz + Math.cos(d.yaw) * offset,
+  };
+}
+export function moveDrone(b, dt) {
+  const d = b.drone;
+  if (d.follow >= 0) {
+    const u = fieldLead(b, d.follow);
+    if (u) {
+      d.tx = u.x;
+      d.tz = u.z;
+    } else d.follow = -1;
+  }
+  const goal = droneGoal(d);
+  const dist = Math.hypot(goal.x - d.x, goal.z - d.z),
+    step = Math.min(1, (dt * 145) / Math.max(0.001, dist));
+  d.x += (goal.x - d.x) * step;
+  d.z += (goal.z - d.z) * step;
+}
+export function project(d, q) {
+  const a = pose(d),
+    dx = q.x - a.x,
+    dz = q.z - a.z,
+    dy = q.y - a.y,
+    co = Math.cos(d.yaw),
+    si = Math.sin(d.yaw);
+  const front = -dx * si - dz * co,
+    depth = front * Math.cos(d.pitch) - dy * Math.sin(d.pitch);
+  if (depth <= 0) return null;
+  const scale = (depth * 0.43) / d.zoom,
+    x = (dx * co - dz * si) / (scale * d.aspect),
+    y = (front * Math.sin(d.pitch) + dy * Math.cos(d.pitch)) / scale;
+  return Math.abs(x) <= 1 && Math.abs(y) <= 1 ? { x, y } : null;
+}
+export function scanDrone(b) {
+  const d = b.drone,
+    a = pose(d);
+  d.tracks = [];
+  d.scan = b.time;
+  const see = (u, q) => {
+    if (!project(d, q) || !sight(b, a, q)) return false;
+    for (let k = 1; k < 12; k++) {
+      const t = k / 12;
+      if (
+        height(a.x + (q.x - a.x) * t, a.z + (q.z - a.z) * t) >
+        a.y + (q.y - a.y) * t
+      )
+        return false;
+    }
+    d.tracks.push({ ...q, side: u.side, label: u.kind || u.role });
+    if (u.side) note(b, 0, u, q);
+    return true;
+  };
+  for (const u of b.units) {
+    if (
+      !u.n ||
+      u.duty !== "field" ||
+      Math.abs(u.x - d.x) > 1700 ||
+      Math.abs(u.z - d.z) > 1700
+    )
+      continue;
+    for (let j = 0; j < 100; j += 7) {
+      const i = u.i + j;
+      if (!b.hp[i] || b.inCare[i] === 2) continue;
+      const q = b.position(u, i, {});
+      q.y = Math.max(-1, height(q.x, q.z)) + 1.5;
+      if (see(u, q)) break;
+    }
+  }
+  for (const v of b.vehicles) {
+    if (
+      !v.hp ||
+      v.parked ||
+      Math.abs(v.x - d.x) > 1600 ||
+      Math.abs(v.z - d.z) > 1600
+    )
+      continue;
+    see(v, { x: v.x, z: v.z, y: Math.max(-1, height(v.x, v.z)) + v.alt + 2 });
+  }
+}

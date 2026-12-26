@@ -1,3 +1,4 @@
+import { serviceStrength } from "./forces.js";
 import { replenish } from "./logistics.js";
 import { clamp } from "./terrain.js";
 export const ranks = [
@@ -24,7 +25,7 @@ const key = (x, z) => Math.floor(x / 320) + 256 * Math.floor(z / 320);
 export function rebuildGrid(b) {
   b.grid.clear();
   for (const u of b.units)
-    if (u.n) {
+    if (u.n && u.duty === "field") {
       const k = key(u.x, u.z);
       if (!b.grid.has(k)) b.grid.set(k, []);
       b.grid.get(k).push(u);
@@ -41,7 +42,7 @@ export function closestUnit(b, a, r, side, exclude) {
       const cell = b.grid.get(center + i + j * 256);
       if (cell)
         for (const u of cell)
-          if (u !== exclude && u.side === side && u.n) {
+          if (u !== exclude && u.side === side && u.n && u.duty === "field") {
             const d = (u.x - a.x) ** 2 + (u.z - a.z) ** 2;
             if (d < sq) {
               best = u;
@@ -348,7 +349,10 @@ export function care(b) {
         m.aid = i;
         return true;
       }
-      if (b.time - c.since > 7) {
+      if (
+        b.time - c.since >
+        (serviceStrength(b, u.division, "Medical") ? 4 : 7)
+      ) {
         b.hp[i] = Math.min(100, b.hp[i] + 47);
         b.rescued[u.side]++;
         b.inCare[i] = 0;
@@ -407,6 +411,7 @@ export function fieldOrder(b) {
     for (const u of b.units)
       if (
         !u.side &&
+        u.duty === "field" &&
         u.n &&
         (rank === 6 ||
           (rank === 5 && u.division === near.division && u.bn === near.bn) ||

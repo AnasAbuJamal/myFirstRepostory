@@ -44,6 +44,16 @@ test("jets release six bombs, direct blast wrecks armor and kills exposed troops
   const a = b.alive[0],
     before = u.n;
   assert.ok(before > 0);
+  // The wider company now straddles a ridge. Test the actual casualty count.
+  b.blast({ ...u, r: 180, power: 500 });
+  const survivors = b.hp.slice(u.i, u.i + 100).filter((v) => v > 0).length;
+  assert.ok(survivors > 0 && survivors < before);
+  assert.equal(u.n, survivors);
+  assert.equal(b.alive[0], a - (before - survivors));
+  // Put survivors at the point of impact to verify a second hit and no double counting.
+  for (let i = u.i; i < u.i + 100; i++)
+    if (b.hp[i])
+      b.local.set(i, { px: u.x, pz: u.z, x: u.x, z: u.z, time: b.time });
   b.blast({ ...u, r: 180, power: 500 });
   assert.equal(u.n, 0);
   assert.equal(b.alive[0], a - before);

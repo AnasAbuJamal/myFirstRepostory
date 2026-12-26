@@ -14,7 +14,9 @@ test("orders go down the chain, overrides stay with one battalion", () => {
   assert.equal(sector.length, 50);
   const old = sector.map((u) => u.goal.z);
   b.order(2, "Withdraw", 2);
-  sector.forEach((u, i) => assert.equal(u.goal.z > old[i], u.bn === 2));
+  sector.forEach((u, i) =>
+    assert.equal(u.goal.z > old[i], u.bn === 2 && u.duty === "field"),
+  );
   assert.equal(
     restore(serialize(b)).divisions[2].battalions[2].order,
     "Withdraw",
