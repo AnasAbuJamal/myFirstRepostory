@@ -240,3 +240,19 @@ test("the selected sector and command clock use the same thresholds for activity
   assert.equal(phase(b, p), "Ceasefire");
   assert.equal(b.phase, "Ceasefire");
 });
+test("both armies deliver to all five depots and return around buildings in the absence of combat", () => {
+  const b = new Battle(5000);
+  b.truce = 850;
+  for (const p of b.points)
+    for (const side of [0, 1]) assert.ok(dispatch(b, p, side));
+  const trucks = b.vehicles.filter((v) => v.kind === "truck");
+  assert.equal(trucks.length, 10);
+  for (let i = 0; i < 800 * 20 && trucks.some((v) => !v.parked); i++)
+    b.step(0.05);
+  for (const p of b.points)
+    for (const q of [p, p.opposing]) {
+      assert.equal(q.arrivals, 1, p.name + " delivery");
+      assert.equal(q.transport, -1, p.name + " return");
+    }
+  assert.ok(trucks.every((v) => v.parked));
+});

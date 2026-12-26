@@ -1176,10 +1176,13 @@ export class Battle {
         }
         if (u.n === 0 || u.hp <= 0 || u.kind === "gun" || u.player) continue;
         if (u.parked) continue;
+        if (u.detour && (dist(u, u.detour) < 2.4 || this.time > u.detour.until))
+          delete u.detour;
         const goal =
-          u.kind && !u.alt && u.kind !== "ship"
+          u.detour ||
+          (u.kind && !u.alt && u.kind !== "ship"
             ? navigate(this, u, u.goal)
-            : u.goal;
+            : u.goal);
         if (!goal) continue;
         let d = dist(u, goal);
         if (d < 2) continue;
@@ -1223,7 +1226,24 @@ export class Battle {
                 const w = h.w + 2.1,
                   l = h.l + 2.1;
                 if (Math.abs(dx) < w && Math.abs(dz) < l) {
-                  if (w - Math.abs(dx) < l - Math.abs(dz)) {
+                  // Commit a truck to one side of the building until it clears the
+                  // next corner. Recomputing the nearest face each frame can stall it.
+                  if (u.kind === "truck") {
+                    const alongZ = w - Math.abs(dx) < l - Math.abs(dz);
+                    const sx = Math.sign(dx || 1),
+                      sz = Math.sign(dz || 1);
+                    if (alongZ) u.x = h.x + sx * w;
+                    else u.z = h.z + sz * l;
+                    u.detour = {
+                      x:
+                        h.x +
+                        (alongZ ? sx : Math.sign(goal.x - h.x || sx)) * (w + 4),
+                      z:
+                        h.z +
+                        (alongZ ? Math.sign(goal.z - h.z || sz) : sz) * (l + 4),
+                      until: this.time + 3,
+                    };
+                  } else if (w - Math.abs(dx) < l - Math.abs(dz)) {
                     u.x = h.x + Math.sign(dx || 1) * w;
                     u.z += Math.sign(dz || 1) * speed * dt;
                   } else {

@@ -101,6 +101,7 @@ export function dispatch(b, p, side, end = null) {
     returning: false,
     waiting: null,
     bridge: null,
+    detour: null,
     ammo: 0,
     fuel: 100,
   });
@@ -151,6 +152,7 @@ function unload(b, p, q, v) {
   v.returning = true;
   v.goal = home(b, side);
   v.bridge = null;
+  v.detour = null;
 }
 function service(b, p, side) {
   const q = supply(p, side),
