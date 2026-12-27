@@ -634,7 +634,7 @@ export function tacticalMap(b, el, mini, onPoint, desk, setup) {
       const detail = zoom >= 4;
       c.fillStyle = colors[u.side] + (detail ? "a1" : "a4");
       for (let i = u.i; i < u.i + 100; i += detail ? 1 : 10)
-        if (b.hp[i]) {
+        if (b.hp[i] && b.riding[i] == null && b.inCare[i] !== 2) {
           b.position(u, i, pt);
           const [px, py] = coord(pt.x, pt.z);
           c.fillRect(px, py, detail ? 1.45 : 1.18, detail ? 1.45 : 1.18);

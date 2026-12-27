@@ -31,13 +31,13 @@ test("city blocks sight in both directions, destruction opens passage and cover 
   const urban = b.houses.filter((h) => h.kind === "urban");
   assert.ok(urban.length >= 240);
   let h = urban.find((h) => h.x === 14);
-  let a = { x: h.x, z: h.z - 6, y: h.base + 1.6 },
+  let a = { x: h.x + 3, z: h.z - 6, y: h.base + 1.6 },
     c = { ...a, z: h.z + 6 };
   assert.ok(!sight(b, a, c) && !sight(b, c, a));
-  assert.ok(obstacle(b, h.x, h.z));
+  assert.ok(obstacle(b, h.x + 3, h.z + 5.33));
   b.damageObject(h, 999);
   assert.ok(sight(b, a, c) && sight(b, c, a));
-  assert.ok(!obstacle(b, h.x, h.z));
+  assert.ok(!obstacle(b, h.x + 3, h.z + 5.33));
   h = b.houses.find((h) => h.kind === "barrier" && Math.abs(h.x) === 3);
   a = { x: h.x, z: h.z - 1, y: h.base + 1.6 };
   c = { ...a, z: h.z + 1 };
@@ -65,7 +65,7 @@ test("nearest soldier stops a shot, head and torso differ, solid cover clips the
   a.y = height(0, -118) + 1.65;
   assert.equal(trace(b, a, d).hit.zone, "head");
   const h = b.houses.find((h) => h.kind === "urban");
-  a.x = h.x;
+  a.x = h.x + 3;
   a.z = h.z + 7;
   a.y = h.base + 1;
   assert.ok(trace(b, a, d).distance < 2);

@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
     />
-    <title>LumenVale • Frontline</title>
+    <title>LumenVale • Field Command</title>
     <!-- styles -->
   </head>
   <body class="command">
@@ -23,9 +23,12 @@
           <small>ASHEN PASS</small>
         </div>
       </div>
-      <div id="planTitle">WAR ROOM</div>
+      <div id="planTitle">
+        <button id="roomOpener">Classroom &amp; rooms</button>
+      </div>
       <div id="tabs">
-        <button id="ops" class="active">
+        <button id="openHQ" title="Command center">HQ</button
+        ><button id="ops" class="active">
           <svg viewBox="0 0 24 24">
             <path
               d="M2 5L9 3L15 6L22 4V19L15 21L9 18L2 20ZM9 3V18M15 6V21"
@@ -737,8 +740,9 @@
           ladder to climb up or down.
         </p>
         <p>
-          X gives first aid. F opens field orders. U toggles travel. G starts
-          auto-run in travel mode. P pauses. Tab returns to Command.
+          G digs a trench. T climbs and Y descends. X gives first aid. F opens
+          field orders. U toggles travel. G starts auto-run in travel mode. P
+          pauses. Tab returns to Command.
         </p>
       </details>
       <footer>
@@ -747,6 +751,115 @@
       </footer>
     </dialog>
     <div id="loading">LINKING TO ASHEN PASS</div>
+    <dialog id="classHQ">
+      <div class="hrow">
+        <small>LUMENVALE　/　FIELD COMMAND</small
+        ><button id="closeClass">Close</button>
+      </div>
+      <h2>Classroom & rooms</h2>
+      <label
+        >Lesson or exercise
+        <input id="subjectHQ" placeholder="Any topic · optional" maxlength="48"
+      /></label>
+      <div class="hrow">
+        <label
+          >Vanguard score %<input
+            id="mark0"
+            placeholder="Manual"
+            min="0"
+            max="100"
+            type="number" /></label
+        ><label
+          >Dominion score %<input
+            id="mark1"
+            placeholder="Manual"
+            min="0"
+            max="100"
+            type="number"
+        /></label>
+      </div>
+      <p>
+        Scores below 75 give 2,500 troops, 75–94 give 10,000 and 95 or higher
+        gives 25,000. Leave a score blank to keep the selected size. Use team
+        scores and aliases only.
+      </p>
+      <button id="applyHQ">Apply to solo battle</button>
+      <hr />
+      <small>Cooperative command map　/　Up to 12</small>
+      <p id="transportHQ"></p>
+      <div class="hrow">
+        <label
+          >Callsign<input
+            id="nameHQ"
+            maxlength="20"
+            placeholder="Falcon" /></label
+        ><label
+          >Head commander<select id="ruleHQ">
+            <option value="vote">Team vote</option>
+            <option value="xp">Host assigns XP</option>
+          </select></label
+        >
+      </div>
+      <div class="hrow">
+        <button class="goHQ" id="createHQ">Create room</button
+        ><input id="codeHQ" maxlength="8" placeholder="Room code" /><button
+          id="joinHQ"
+        >
+          Join
+        </button>
+      </div>
+      <output id="warnHQ"></output>
+    </dialog>
+    <dialog id="boardHQ">
+      <div class="hrow">
+        <div>
+          <small id="modeHQ"></small>
+          <h2 id="titleHQ">Command center</h2>
+        </div>
+        <div class="hrow">
+          <button id="copyHQ">Invite</button
+          ><button id="toggleHQ" class="goHQ">Start battle</button
+          ><button id="exitHQ">Return</button>
+        </div>
+      </div>
+      <div id="statsHQ"></div>
+      <div class="boardcols">
+        <div>
+          <div class="hrow">
+            <select aria-label="Division" id="frontHQ"></select
+            ><select aria-label="Battalion" id="unitHQ"></select
+            ><button id="outHQ">All fronts</button>
+          </div>
+          <canvas id="mapHQ" width="1160" height="635"></canvas>
+          <small
+            >● Vanguard　 <span style="color: #ff9284">◇ Sightings</span>　<span
+              style="color: #ffcb79"
+              >◆ Posts</span
+            >　+ Clinic</small
+          >
+          <div id="infoHQ"></div>
+          <div id="ordersHQ" class="hrow">
+            <button>Hold</button><button>Advance</button
+            ><button>Withdraw</button><button>Auto</button
+            ><button class="goHQ">March</button>
+          </div>
+          <output id="msgHQ" role="status"></output>
+        </div>
+        <div class="sideHQ">
+          <small id="chainHQ">Command net</small>
+          <div id="peopleHQ"></div>
+          <div id="feedHQ"></div>
+          <form id="talkHQ" class="hrow">
+            <input
+              aria-label="Chat"
+              id="lineHQ"
+              maxlength="140"
+              placeholder="Message the team"
+            /><button>Send</button>
+          </form>
+        </div>
+      </div>
+    </dialog>
     <!-- app -->
   </body>
 </html>

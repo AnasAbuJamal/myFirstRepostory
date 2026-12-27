@@ -89,15 +89,22 @@ export function village(scene, b) {
     diffuseColor.rgb*=.74+v*.18+grit*.14-mortar*.14;`,
       );
   };
-  const block = instances(scene, new T.BoxGeometry(), mat, 40000, true);
+  const block = instances(scene, new T.BoxGeometry(), mat, 70000, true);
   let n = -1;
   return () => {
     let count = b.damage;
     if (count === n) return;
     n = count;
     block.count = 0;
+    for (let { x, y, z } of b.trenches) {
+      put(block, x, y - 1.18, z, 5.2, 0.3, 2.4, 0x584535);
+      for (const k of [-1, 1]) {
+        put(block, x + k * 2.54, y - 0.62, z, 0.14, 2.6, 2.45, 0x584535);
+        put(block, x, y - 0.62, z + k * 1.15, 5.1, 2.6, 0.16, 0x725337);
+      }
+    }
     for (let v of b.houses) {
-      const floors = Math.max(1, v.floors - (v.hp < v.max * 0.45 ? 1 : 0));
+      const floors = v.remaining ?? v.floors;
       const { x, z } = v,
         y = height(x, z);
       if (v.kind === "bridge") {
@@ -181,14 +188,14 @@ export function village(scene, b) {
           put(
             block,
             x + 4.67,
-            v.deck + 2.48,
+            v.deck + (floors * 4 + 1) / 2,
             z + k * 0.49,
             0.085,
-            5,
+            floors * 4 + 1,
             0.085,
             0xffbc43,
           );
-        for (let k = 1; k < 15; k++)
+        for (let k = 1; k < floors * 12.5 + 2; k++)
           put(block, x + 4.67, v.deck + k * 0.32, z, 0.09, 0.067, 1, 0xffbc43);
         continue;
       }
@@ -529,9 +536,11 @@ export function army(scene, b, kit) {
       : Math.hypot(u.x - (u.steer || u.goal).x, u.z - (u.steer || u.goal).z) >
         2;
     const duck = ducking(b, u, i);
-    const a = moving
-      ? Math.sin(b.time * (7.1 + (i % 5) * 0.32) + i) * (duck ? 0.24 : 0.47)
-      : 0.09;
+    const a = local?.climbing
+      ? Math.sin(b.time * 9) * 0.68
+      : moving
+        ? Math.sin(b.time * (7.1 + (i % 5) * 0.32) + i) * (duck ? 0.24 : 0.47)
+        : 0.09;
     const angle =
       local?.cool > b.time
         ? local.face
@@ -563,7 +572,13 @@ export function army(scene, b, kit) {
       1,
       tint,
       angle + ((i % 7) - 3) * 0.046,
-      duck ? -0.33 : -0.077,
+      local?.stunned > b.time
+        ? -0.58
+        : local?.climbing
+          ? -0.2
+          : duck
+            ? -0.33
+            : -0.077,
     );
     for (let side of [-1, 1])
       put(
@@ -678,7 +693,7 @@ export function army(scene, b, kit) {
       const detailRadius = b.player ? 185 : Math.min(680, 375 * zoom);
       let near = distance < detailRadius + 245;
       for (let i = u.i; i < u.i + 100; i++) {
-        if (b.hp[i] === 0 || b.inCare[i] === 2) continue;
+        if (b.riding[i] != null || b.hp[i] === 0 || b.inCare[i] === 2) continue;
         b.position(u, i, pt);
         const { x, z } = pt,
           y = b.local.has(i)

@@ -122,6 +122,10 @@ export class Effects {
     const { x, z, type } = e,
       y = height(x, z),
       d = Math.hypot(camera.position.x - x, camera.position.z - z);
+    if (type === "impact") {
+      if (d < 160) this.puff(x, e.y, z, 0.39, 0xcac2a6, 0.26, 0, 1, false);
+      return;
+    }
     if (type === "glass") {
       if (d < 260)
         for (let j = 0; j < 32; j++)
@@ -160,7 +164,7 @@ export class Effects {
     }
     if (["reload", "creak", "whiz", "voice"].includes(type)) return;
     if (type === "rifle") {
-      if (!e.own) this.traces.push({ ...e, t: 0 });
+      if (!e.own && !e.physical) this.traces.push({ ...e, t: 0 });
       if (e.impact)
         this.puff(e.tx, e.ty, e.tz, 0.38, 0xcac2a6, 0.25, 0, 1, false);
       return;
@@ -392,6 +396,20 @@ export class Effects {
         Math.atan2(s.x - s.ax, s.z - s.az),
       );
     }
+    for (const r of b.rounds)
+      if (bullets.count < 256)
+        put(
+          bullets,
+          r.x,
+          r.y,
+          r.z,
+          0.032,
+          0.032,
+          2.2,
+          null,
+          Math.atan2(r.vx, r.vz),
+          -Math.atan2(r.vy, Math.hypot(r.vx, r.vz)),
+        );
     this.traces = this.traces.filter((p) => {
       p.t += dt;
       const q = p.t / 0.38;

@@ -123,6 +123,7 @@ function sky(scene, map) {
   return mesh;
 }
 export function landscape(scene, b) {
+  const pits = Array.from({ length: 16 }, () => new T.Vector2(1e8, 1e8));
   const map = texture(),
     dome = sky(scene, map),
     ridge = new T.Group();
@@ -130,6 +131,7 @@ export function landscape(scene, b) {
   scene.add(ridge);
   const mat = new T.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (s) => {
+    s.uniforms.pits = { value: pits };
     s.uniforms.soil = { value: map };
     s.vertexShader =
       "varying vec3 ground;\n" +
@@ -138,11 +140,11 @@ export function landscape(scene, b) {
         "#include <begin_vertex>\nground=(modelMatrix*vec4(position,1.)).xyz;",
       );
     s.fragmentShader =
-      "uniform sampler2D soil; varying vec3 ground;\n" +
+      "uniform vec2 pits[16];uniform sampler2D soil; varying vec3 ground;\n" +
       s.fragmentShader.replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-  vec2 uv=ground.xz;
+  vec2 uv=ground.xz;for(int i=0;i<16;i++){if(pits[i].x>9.e7)break;if(all(lessThan(abs(uv-pits[i]),vec2(2.5,1.1))))discard;}
   vec2 t=texture2D(soil,uv*.034).rg;
   float large=texture2D(soil,uv*.00081).r;
   float fine=texture2D(soil,uv*.153).r;
@@ -203,6 +205,9 @@ export function landscape(scene, b) {
     nightFog = new T.Color(0x172331);
   let last = -1;
   function lighting(b, mode) {
+    pits.forEach((v, i) =>
+      v.set(b.trenches[i]?.x ?? 1e8, b.trenches[i]?.z ?? 1e8),
+    );
     const day =
       mode === "day"
         ? 1
@@ -227,7 +232,7 @@ export function landscape(scene, b) {
         b.closest(h).power > b.time
       )
         continue;
-      for (let k = 0; k < h.floors; k++)
+      for (let k = 0; k < (h.remaining ?? h.floors); k++)
         for (let s of [-1, 1]) {
           const x = h.x + (h.kind === "urban" ? 1.45 : 0);
           put(

@@ -218,9 +218,14 @@ test("solid cover reduces loudness and high frequencies until destroyed", () => 
   const b = new Battle(5000),
     h = b.houses.find((h) => h.kind === "urban");
   const cam = new T.PerspectiveCamera();
-  cam.position.set(h.x - h.w - 2, h.base + 1.7, h.z);
+  cam.position.set(h.x - h.w - 2, h.base + 1.7, h.z + 4);
   cam.updateMatrixWorld();
-  const event = { type: "burst", x: h.x + h.w + 2, y: h.base + 1.7, z: h.z };
+  const event = {
+    type: "burst",
+    x: h.x + h.w + 2,
+    y: h.base + 1.7,
+    z: h.z + 4,
+  };
   const muffled = acousticPath(event, cam, b);
   assert.ok(muffled.blocked);
   b.damageObject(h, h.max);

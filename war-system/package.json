@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test test/*.test.js",
-    "art": "blender -b -t 4 -P art/build.py"
+    "art": "blender -b -t 4 -P art/build.py",
+    "rooms": "node server.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "6.0.0",
@@ -14,7 +15,7 @@
     "three": "0.180.0"
   },
   "devDependencies": {
-    "prettier": "3.5.3",
-    "esbuild": "0.25.12"
+    "esbuild": "0.25.12",
+    "prettier": "3.5.3"
   }
 }

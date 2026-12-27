@@ -3019,3 +3019,177 @@ body.deployed #healthBox b {
 body.deployed:not(.locked) #stick {
   bottom: 138px;
 }
+#roomOpener {
+  padding: 10px 15px;
+  border-color: #497380;
+  color: var(--cyan);
+  font: 15px Barlow;
+}
+body:not(.command) #openHQ {
+  display: none;
+}
+#classHQ,
+#boardHQ {
+  text-align: left;
+  background: linear-gradient(138deg, #172a38, #0a151f);
+  border-color: #426171;
+  padding: 22px 26px;
+  max-height: 96dvh;
+  overflow: auto;
+}
+#classHQ {
+  width: min(500px, 95vw);
+}
+#boardHQ {
+  width: min(1100px, 96vw, 131dvh);
+}
+#boardHQ h2 {
+  margin: 4px 0;
+}
+#boardHQ small,
+#classHQ small {
+  color: var(--cyan);
+  font-size: 11px;
+}
+.hrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.hrow > * {
+  min-width: 0;
+}
+#classHQ label {
+  display: block;
+  color: #b3c8d6;
+  flex: 1;
+}
+#classHQ input,
+#boardHQ input,
+#classHQ select,
+#boardHQ select {
+  display: block;
+  background: #0a1821;
+  border: 1px solid #385368;
+  border-radius: 4px;
+  font: 15px Barlow;
+  color: white;
+  padding: 10px;
+  width: 100%;
+  margin: 5px 0 10px;
+}
+#classHQ hr {
+  border: none;
+  border-top: 1px solid #304758;
+  margin: 19px 0;
+}
+#classHQ p {
+  margin: 4px 0 14px;
+}
+#classHQ button,
+#boardHQ button {
+  font: 15px Barlow;
+  white-space: nowrap;
+  padding: 10px 13px;
+}
+#classHQ .goHQ,
+#boardHQ .goHQ {
+  background: #60dfe4;
+  color: #071921;
+}
+#classHQ output,
+#boardHQ output {
+  display: block;
+  color: #ffc974;
+  margin-top: 8px;
+}
+#classHQ #codeHQ,
+#boardHQ #lineHQ {
+  margin: 0;
+}
+#statsHQ,
+#infoHQ {
+  font-size: 15px;
+  margin: 10px 0;
+  padding: 10px 13px;
+  background: #091721;
+  border-left: 3px solid #65e2e6;
+  color: #d1e5eb;
+}
+.boardcols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(255px, 29%);
+  gap: 24px;
+}
+#mapHQ {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1160/635;
+  display: block;
+  cursor: crosshair;
+  border: 1px solid #2c4556;
+  margin-bottom: 7px;
+}
+#ordersHQ button {
+  flex: 1;
+}
+#boardHQ #outHQ {
+  flex-shrink: 0;
+  margin-bottom: 5px;
+}
+.sideHQ {
+  background: #0a1620;
+  border: 1px solid #273b4b;
+  border-radius: 5px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+#feedHQ,
+#peopleHQ {
+  overflow: auto;
+  max-height: 210px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: #b8d4e1;
+  line-height: 1.75;
+}
+#feedHQ {
+  border-top: 1px solid #2a414f;
+  padding-top: 11px;
+  flex: 1;
+}
+#peopleHQ button {
+  padding: 5px 7px;
+  font-size: 13px;
+}
+#peopleHQ div {
+  margin: 7px 0;
+}
+#peopleHQ strong {
+  color: #ffd083;
+}
+@media (max-width: 850px) {
+  .boardcols {
+    grid-template-columns: 1fr;
+  }
+  #boardHQ .hrow {
+    flex-wrap: wrap;
+  }
+  #boardHQ select {
+    width: 40%;
+  }
+}
+#boardHQ [hidden] { display: none !important; }
+@media (max-width:610px) {
+  body.planning #planTitle {
+    display:block!important;
+  }
+  #roomOpener {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+}

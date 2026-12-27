@@ -1,3 +1,4 @@
+import { fieldTick, aimed, wound } from "./field.js";
 import { floorFor } from "./shelters.js";
 import { intensity, openingWave } from "./scenario.js";
 import { planFronts, formationPoint } from "./front.js";
@@ -79,6 +80,12 @@ export class Battle {
     this.seed = seed;
     this.time = 0;
     this.tick = 0;
+    this.rounds = [];
+    this.trenches = [];
+    this.nextField = 0;
+    this.wounds = {};
+    this.riding = {};
+    this.dismount = {};
     this.win = null;
     this.limit = clamp(minutes, 30, 90) * 60;
     this.rng = random(seed);
@@ -490,7 +497,22 @@ export class Battle {
   // Use the same local position for rendering, hit detection and player fire.
   position(u, i, out) {
     const local = this.local.get(i);
-    if (!local) return this.nominal(u, i, out);
+    if (this.riding[i] != null) {
+      const v = this.vehicles[this.riding[i]];
+      out.x = v.x;
+      out.z = v.z;
+      return out;
+    }
+    if (!local) {
+      this.nominal(u, i, out);
+      const q = this.dismount[i];
+      if (q) {
+        let t = clamp((this.time - q.time) / 85, 0, 1);
+        out.x = q.x + (out.x - q.x) * t;
+        out.z = q.z + (out.z - q.z) * t;
+      }
+      return out;
+    }
     const k = clamp((this.time - local.time) * 4, 0, 1);
     out.x = local.px + (local.x - local.px) * k;
     out.z = local.pz + (local.z - local.pz) * k;
@@ -838,13 +860,20 @@ export class Battle {
       );
     return restored;
   }
-  hurt(u, i, amount) {
+  hurt(u, i, amount, zone = "body") {
     hitSoldier(this, u, i, amount);
+    wound(this, i, amount, zone);
   }
   damageObject(v, amount) {
     if (v.hp <= 0) return;
     let before = v.hp;
     v.hp = Math.max(0, v.hp - amount);
+    if (
+      v.floors > 1 &&
+      v.hp &&
+      Math.ceil((v.floors * v.hp) / v.max) < (v.remaining ?? v.floors)
+    )
+      v.shedAt ??= this.time + 0.65;
     if (v.floors && before !== v.hp) {
       if (before >= v.max * 0.45 && v.hp < v.max * 0.45)
         this.emit("creak", { x: v.x, z: v.z });
@@ -911,7 +940,8 @@ export class Battle {
       )
         continue;
       for (let i = u.i; i < u.i + 100; i++) {
-        if (!this.hp[i] || this.inCare[i] === 2) continue;
+        if (this.riding[i] != null || !this.hp[i] || this.inCare[i] === 2)
+          continue;
         this.position(u, i, pt);
         let d = Math.hypot(pt.x - x, pt.z - z);
         if (d < r * 2.4) {
@@ -1051,6 +1081,8 @@ export class Battle {
         if (
           !this.hp[i] ||
           !this.hp[shooter] ||
+          this.riding[i] != null ||
+          this.riding[shooter] != null ||
           this.local.get(shooter)?.stunned > t ||
           this.local.get(shooter)?.climbing ||
           this.inCare[i] === 2 ||
@@ -1074,6 +1106,28 @@ export class Battle {
           u.ammo--;
         }
         enemy.fear = Math.min(100, enemy.fear + 1.35);
+        if (
+          this.player &&
+          (dist(a, this.player) < 195 || dist(c, this.player) < 195)
+        ) {
+          aimed(
+            this,
+            a,
+            c,
+            u.side,
+            shooter,
+            sniper ? 0.52 : 1.2,
+            sniper ? 1.65 : strength,
+          );
+          this.emit("rifle", {
+            ...a,
+            tx: c.x,
+            tz: c.z,
+            ty: c.y,
+            physical: true,
+          });
+          continue;
+        }
         this.emit("burst", { ...a, tx: c.x, tz: c.z, ty: c.y });
         if (r() > (sniper ? 0.76 : 0.57) * strength * (1 - enemy.cover * 0.55))
           continue;
@@ -1273,6 +1327,7 @@ export class Battle {
   step(dt) {
     if (this.planning || this.win !== null) return;
     this.time += dt;
+    fieldTick(this, dt);
     moveDrone(this, dt);
     for (let list of [this.units, this.vehicles])
       for (let u of list) {

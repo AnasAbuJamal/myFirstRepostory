@@ -1,6 +1,7 @@
+import { aimed } from "./field.js";
 import { seekRoom, floorFor } from "./shelters.js";
 import { note } from "./operations.js";
-import { injure, signal, range } from "./command.js";
+import { signal, range } from "./command.js";
 import { obstacle, sight, ducking } from "./city.js";
 import { surface, soldierFloor, clamp } from "./terrain.js";
 
@@ -30,8 +31,9 @@ export function localAI(b) {
     )
       continue;
     for (let i = u.i; i < u.i + 100; i++) {
-      if (!b.hp[i] || b.inCare[i] === 2) continue;
+      if (b.riding[i] != null || !b.hp[i] || b.inCare[i] === 2) continue;
       b.nominal(u, i, raw);
+      if (b.dismount[i] && !crowd.has(i)) b.position(u, i, raw);
       if ((raw.x - p.x) ** 2 + (raw.z - p.z) ** 2 > 151 ** 2) continue;
       let s = crowd.get(i);
       if (!s) {
@@ -101,7 +103,7 @@ export function localAI(b) {
         t >= b.truce
       ) {
         s.d = Math.hypot(p.x - s.x, p.z - s.z);
-        if (s.d < 110) candidates.push(s);
+        if (s.d < (s.u.role === "sniper" ? 155 : 110)) candidates.push(s);
       }
       continue;
     }
@@ -187,7 +189,7 @@ export function localAI(b) {
       s.x += Math.sign(dx || 1) * 0.43;
     if (s.u.side && t >= p.safe && t >= p.incoming && t >= b.truce) {
       s.d = Math.hypot(p.x - s.x, p.z - s.z);
-      if (s.d < 110) candidates.push(s);
+      if (s.d < (s.u.role === "sniper" ? 155 : 110)) candidates.push(s);
     }
   }
   if (!candidates.length) return;
@@ -208,20 +210,22 @@ export function localAI(b) {
     s.cool = t + 2.4;
     s.u.ammo = Math.max(0, s.u.ammo - 0.16);
     note(b, 0, s.u, a);
-    p.shock = Math.min(1, (p.shock || 0) + 0.34);
+
     signal(b, "down", "Squad  /  Incoming! Get down!", p, false);
-    b.emit("whiz", { x: p.x + (s.x > p.x ? 1 : -1), z: p.z });
+
     s.u.contact = t + 6;
     s.face = Math.atan2(s.x - p.x, s.z - p.z);
     p.incoming = t + 0.54 + b.rng() * 0.56;
-    b.emit("rifle", { ...a, tx: p.x, ty: target.y, tz: p.z });
-    if (
-      b.rng() <
-      (p.sprinting ? 0.24 : p.eye < 1.3 ? 0.29 : 0.46) * (1 - s.d / 155)
-    ) {
-      injure(b, 12 + Math.floor(b.rng() * 12));
-      p.hurt = t;
-    }
+    b.emit("rifle", { ...a, physical: true });
+    aimed(
+      b,
+      a,
+      target,
+      1,
+      s.i,
+      (p.sprinting ? 2.8 : p.eye < 1.3 ? 2 : 1.4) * (1 + s.d / 130),
+      s.u.role === "sniper" ? 1.4 : 0.76,
+    );
     break;
   }
 }

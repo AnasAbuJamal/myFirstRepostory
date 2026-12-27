@@ -94,7 +94,7 @@ export function floorAt(x, z) {
   return Math.max(-1, height(x, z));
 }
 export function surface(b, x, z) {
-  const y = height(x, z);
+  const y = soil(b, x, z);
   if (
     Math.abs(x - river(z)) < 58 &&
     b.houses.some(
@@ -112,6 +112,11 @@ export const sectors = [
   { x: 3880, z: -455, name: "Port Azure", control: -1 },
 ];
 
+export function soil(b, x, z) {
+  for (const q of b.trenches || [])
+    if (Math.abs(q.x - x) < 2.5 && Math.abs(q.z - z) < 1.1) return q.y - 1.03;
+  return height(x, z);
+}
 export function soldierFloor(b, x, z) {
   const h = surface(b, x, z);
   return h === -1 ? -2.02 : h;

@@ -1,3 +1,4 @@
+import { soil } from "./terrain.js";
 import { configureShelter, parts, wallAt, floorFor } from "./shelters.js";
 import { height, random, soldierFloor, surface } from "./terrain.js";
 // Detach the street plan from the battle seed so saves and the map always agree.
@@ -74,8 +75,7 @@ export function footprint(h) {
   Object.assign(h, { w, l, top, base: height(h.x, h.z) });
 }
 export const roof = (h) =>
-  (h.deck ?? h.base) +
-  (h.top || 3.98 * Math.max(1, h.floors - (h.hp < h.max * 0.45 ? 1 : 0)));
+  (h.deck ?? h.base) + (h.top || 4 * (h.remaining ?? h.floors));
 export function obstacle(b, x, z, pad = 0.34) {
   const near = b.blocks.get(Math.floor(x / 48) + 128 * Math.floor(z / 48));
   if (near)
@@ -90,7 +90,7 @@ export function obstacle(b, x, z, pad = 0.34) {
         return h;
 }
 // Slab test. Limit hits to the segment between muzzle and target.
-function box(a, d, m, x, y, z, w, l, top) {
+export function box(a, d, m, x, y, z, w, l, top) {
   let lo = 0,
     hi = m;
   for (let k = 0; k < 3; k++) {
@@ -122,6 +122,20 @@ export function screen(b, a, d, range) {
       for (const h of near) {
         if (h.hp <= 0 || h.kind === "bridge") continue;
         if (h.deck != null) {
+          if (
+            box(
+              a,
+              d,
+              m,
+              h.x,
+              h.deck - 2.2,
+              h.z,
+              6.55,
+              5.7,
+              roof(h) - h.deck + 2.3,
+            ) >= m
+          )
+            continue;
           parts(h, (x, y, z, w, t, l) => {
             m = box(a, d, m, x, y - t / 2, z, w / 2, l / 2, t);
           });
@@ -133,7 +147,7 @@ export function screen(b, a, d, range) {
       }
   }
   for (let t = 0.6; t < m; t += 1.2)
-    if (a.y + t * d.y < height(a.x + t * d.x, a.z + t * d.z)) return t;
+    if (a.y + t * d.y < soil(b, a.x + t * d.x, a.z + t * d.z)) return t;
   return m;
 }
 export function sight(b, a, c) {
@@ -168,7 +182,7 @@ export function ducking(b, u, i) {
     (u.contact > b.time && i % 3 !== 0 && u.cover > 0.15)
   );
 }
-export function trace(b, a, d, range = 320) {
+export function trace(b, a, d, range = 320, ignore = -1) {
   let m = screen(b, a, d, range),
     hit = null,
     pt = {};
@@ -200,7 +214,13 @@ export function trace(b, a, d, range = 320) {
     )
       continue;
     for (let i = u.i; i < u.i + 100; i++) {
-      if (!b.hp[i] || b.inCare[i] === 2) continue;
+      if (
+        i === ignore ||
+        b.riding?.[i] != null ||
+        !b.hp[i] ||
+        b.inCare[i] === 2
+      )
+        continue;
       b.position(u, i, pt);
       if (Math.abs((pt.x - a.x) * d.z - (pt.z - a.z) * d.x) > 0.42) continue;
       const y = b.local.has(i)
@@ -208,18 +228,31 @@ export function trace(b, a, d, range = 320) {
           : soldierFloor(b, pt.x, pt.z),
         h = ducking(b, u, i) ? 1.19 : 1.52;
       const body = box(a, d, m, pt.x, y, pt.z, 0.255, 0.235, h);
+      const arm = box(
+        a,
+        d,
+        m,
+        pt.x,
+        y + h * 0.52,
+        pt.z,
+        0.385,
+        0.245,
+        h * 0.45,
+      );
       const head = box(a, d, m, pt.x, y + h, pt.z, 0.155, 0.155, 0.32);
-      if (Math.min(body, head) < m) {
-        m = Math.min(body, head);
+      if (Math.min(body, head, arm) < m) {
+        m = Math.min(body, head, arm);
         hit = {
           u,
           i,
           zone:
-            head < body
+            head < body && head < arm
               ? "head"
-              : a.y + d.y * m < y + h * 0.46
-                ? "legs"
-                : "body",
+              : body >= range && arm < range
+                ? "arm"
+                : a.y + d.y * m < y + h * 0.46
+                  ? "legs"
+                  : "body",
         };
       }
     }

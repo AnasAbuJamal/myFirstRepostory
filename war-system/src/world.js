@@ -31,6 +31,7 @@ export function worldState(b) {
         angle: v.angle,
         side: v.side,
       })),
+    trenches: b.trenches,
     craters: b.scars.map(({ x, z, r, cut }) => ({ x, z, r, cut })),
   };
 }
@@ -44,6 +45,7 @@ export function applyWorld(b, state) {
     throw Error("Wrong theatre");
   b.career = { ...state.record, award: 0 };
   b.pact = !!state.alliance;
+  b.trenches = structuredClone(state.trenches || []);
   for (const q of state.sectors) {
     const p = b.points[q.id];
     p.control = q.control;
@@ -52,7 +54,10 @@ export function applyWorld(b, state) {
   }
   for (const [i, kind, ratio] of state.sites) {
     const h = b.houses[i];
-    if (h?.kind === kind) h.hp = h.max * ratio;
+    if (h?.kind === kind) {
+      h.hp = h.max * ratio;
+      h.remaining = Math.max(1, Math.ceil(h.floors * ratio));
+    }
   }
   for (const w of state.wrecks.slice(-240)) {
     const v = b.vehicle(w.side, w.kind, w.x, w.z, { x: w.x, z: w.z });

@@ -216,6 +216,9 @@ export class Sound {
         for (let j = 0; j < 4; j++)
           play("action", 0.49, 1.25 + j * 0.17, j * 0.053);
         return;
+      case "impact":
+        play("grit", 0.78, vary(0.21), 0, 5600, 0.14);
+        return;
       case "whiz":
         play("noise", 0.88, 1, 0, 8800, 0.095);
         return;

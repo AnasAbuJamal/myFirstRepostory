@@ -1,8 +1,36 @@
-# LumenVale | Ashen Pass • Frontline
+# LumenVale | Ashen Pass • Field Command
 
-Plan a battle across five fronts, direct formations, observe from a drone or join your troops on foot. This single-player desktop web module uses Three.js, the existing Blender kit and offline audio. The red army is AI-controlled.
+Play a solo battle with the drone, infantry or the tactical map. In a shared room, up to 12 people command Vanguard together against Dominion AI. Rooms use a shared 2D command map. The 3D infantry and drone views are available in solo play.
 
-![Frontline battle setup](preview/frontline.jpg)
+![Battle setup](preview/field-command.jpg)
+
+| Drone | Infantry |
+| --- | --- |
+| ![Drone over Ashen Pass](preview/drone-new.jpg) | ![Infantry under fire](preview/field-dig.jpg) |
+
+## Play now
+
+In the release ZIP, extract the folder and open **Ashen-Pass.html** in a desktop browser with WebGL 2 and hardware acceleration. For the GitHub source, follow **Run** below to build the page first. Choose **Review battle**, then **Start battle**. The clock waits for your decision. Press M to toggle the sound.
+
+Select **HQ** in Command to see the five divisions. Choose a front and a battalion, or select a formation on the grid. Use **March** and click the destination. Select **All fronts** for longer moves. Gold markers represent capture posts. Red markers are recent reports and can be up to 36 seconds old. Only the selected division appears in the close view.
+
+## Host a session
+
+1. Install Node.js 22 or later on the host computer. The prebuilt ZIP needs no npm installation to play or host. On Windows, run **Start-Rooms.cmd**. Answer Y only on a trusted LAN. On other systems run `node server.mjs` locally or `HOST=0.0.0.0 node server.mjs` on a trusted private network.
+2. Open the printed **LAN address** on each device for a multi-device room. Using localhost on different devices points to different machines. Allow the private network connection only if your network administrator permits it. Keep the terminal open.
+3. Choose army sizes, positions, pace and equipment before creating a room. Select **Classroom & rooms**, enter a callsign and choose a leadership rule. Click **Create room**. Share the invite or the eight-character code with participants. Each participant opens **Classroom & rooms**, enters a callsign and the code, then clicks **Join**.
+4. The host assigns a division to each participant. With **Team vote**, each participant has one changeable vote. With **Host assigns XP**, the highest assigned XP leads. Ties favor the earliest connected player. The lead can command all divisions. Other players control their assigned division. The host controls start and pause independently.
+5. Click **Start battle** in the room. Players can issue orders while paused. A room lives in memory, ends when empty, and loses its state on server shutdown. Inactive players time out after 90 seconds. There are up to eight rooms per server. Use Ctrl+C to stop the server.
+
+The standalone page supports a local practice room across tabs if the browser permits BroadcastChannel between local pages. Keep the host tab open. The server is the reliable choice for separate devices. Use aliases only. The included private-network server has no account authentication, encrypted transport, moderation or persistent student records. Keep it off the public internet.
+
+![Cooperative command map](preview/shared-command.jpg)
+
+## Optional classroom setup
+
+Any subject works. Enter team percentages manually. Scores under 75 select 2,500 troops, 75–94 select 10,000 and 95–100 select 25,000. A blank field keeps the manual size for that side. Select **Apply to solo battle** or **Create room**. Only the resulting sizes enter the battle plan. The lesson title is a room label. There are no subject-specific equipment unlocks. Session XP is independent of solo campaign rank. This version has no live gradebook or school account connection.
+
+![Classroom settings](preview/classroom.jpg)
 
 ## Moving around
 
@@ -25,13 +53,13 @@ Plan a battle across five fronts, direct formations, observe from a drone or joi
 
 ## Inside Ashen Pass
 
-Amber footprints on the map show enterable buildings. Walk through the yellow-trimmed entrance and press T beside the yellow ladder to climb to the roof. Return to the ladder and press T to descend. The sides have open windows. Nearby soldiers can shelter inside and snipers can take a rooftop position. Blasts briefly disrupt nearby troops. A destroyed shelter returns occupants to ground level. The 59 accessible houses are simple single-floor interiors. Multi-storey blocks are still closed.
+195 urban buildings have walkable interiors, including 136 with multiple levels. Enter through a yellow-trimmed doorway. At the ladder, T climbs one floor, Y descends, and T on the roof descends. Nearby AI soldiers can take shelter and snipers can use the ladders. Damaged structures lose floors in stages as integrity falls. A lethal hit can still destroy the entire building at once. Structural failure is scripted by damage thresholds.
 
-| Interior | Rooftop |
-| --- | --- |
-| ![Ladder room](preview/interior.jpg) | ![Roof](preview/roof.jpg) |
+On foot, press **G** on clear, dry ground. Stand still for four simulated seconds. Movement, shooting and incoming damage interrupt digging. Trenches lower the floor and block low shots. The limit is 16 per battlefield. In travel mode G keeps its auto-run function.
 
-[Previous setup](preview/war-room.jpg) · [Earlier drone view](preview/flight.jpg)
+Player and nearby infantry rounds travel in segments with gravity, hit the first obstruction and can be intercepted by a friendly soldier. Friendly fire is blocked. Distant company fire uses sampled outcomes for performance. Watch for bleeding and use X, find a medic or reach a field hospital. Blood loss and wound effects are simplified game mechanics.
+
+Available APCs approach advancing units and pick up to ten nearby soldiers at a time. They release passengers near the destination, under contact or when the vehicle can no longer continue. Boarding uses simulation state. There is no vehicle control in Infantry.
 
 ## How movement works
 
@@ -178,7 +206,7 @@ if (battle.win !== null) {
 
 X is east, negative Z is north and Y is up. Units are metres and seconds. Use one simulation owner and drain events after stepping. src/main.js connects the UI, renderer and controls. src/battle.js and src/command.js run combat and the command chain. src/front.js resolves street movement, separation and infantry entry. src/staging.js handles deployment. src/command-ui.js handles selection and the order panel. src/forces.js manages reserves, escorts and rear support. src/recon.js runs the drone camera and observations. src/operations.js handles reports, relief, forward posts and priorities. src/logistics.js handles deliveries and local stores. src/infantry.js steers nearby soldiers. src/city.js supplies cover and shot intersections. src/terrain.js, src/frontier.js, src/map.js and src/land.js provide surface queries, terrain streaming, the tactical map and lighting. src/army.js loads the Blender meshes. src/pilot.js controls the player. src/effects.js, src/smoke.js, src/audio.js and src/voices.js supply effects and audio. src/campaign.js manages snapshots.
 
-The editable source, including the six-wheel Wayfarer supply truck, is art/Vehicles.blend and the runtime model is art/kit.glb. With Blender 4.3 available, npm run art regenerates both from art/build.py and overwrites manual changes. The original spoken cues were rendered with meSpeak 2.0.2. Only the audio output is embedded. Three.js and font licenses are bundled with the build.
+The repository includes the Blender source in art/Vehicles.blend and the runtime model is art/kit.glb. With Blender 4.3 available, npm run art regenerates both from art/build.py and overwrites manual changes. The original spoken cues were rendered with meSpeak 2.0.2. Only the audio output is embedded. Three.js and font licenses are bundled with the build.
 
 ## Views
 

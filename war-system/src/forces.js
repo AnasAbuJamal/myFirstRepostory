@@ -258,7 +258,7 @@ export function assignEscorts(b, ids) {
 }
 export function updateEscorts(b) {
   for (const v of b.vehicles) {
-    if (v.escort === undefined || !v.hp) continue;
+    if (v.liftJob || v.escort === undefined || !v.hp) continue;
     const u = fieldLead(b, v.escort);
     if (!u) {
       delete v.escort;

@@ -1,10 +1,11 @@
+import { dig, work, launchRound } from "./field.js";
 import { roomAt, climb, advanceClimb, floorFor, roofEdge } from "./shelters.js";
 import { deploymentPoint } from "./front.js";
-import { xp, signal, fieldOrder, range, scopes } from "./command.js";
+import { signal, fieldOrder, range, scopes } from "./command.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 import { surface, clamp } from "./terrain.js";
-import { obstacle, trace, roof } from "./city.js";
+import { obstacle, roof } from "./city.js";
 export function pilot(b, cam, scene, notice) {
   let unit = null;
   const rig = new T.Group(),
@@ -145,11 +146,18 @@ export function pilot(b, cam, scene, notice) {
     const v = unit;
     if (!v || v.hp <= 0 || v.vault || b.time < v.swap) return;
     if (v.climbing) return;
-    if (key === "t" && !v.travel) {
-      if (!climb(b, v)) notice("Stand beside a yellow ladder");
+    if (key === "g" && !v.travel) {
+      notice(dig(b, v));
+      return;
+    }
+    if ((key === "t" || key === "y") && !v.travel) {
+      if (!climb(b, v, key === "y")) notice("Stand beside a yellow ladder");
       return;
     }
     if (key === "u") {
+      if (v.bleed) return notice("Treat bleeding with X first");
+      if (v.travel && roomAt(b, v.x, v.z))
+        return notice("Move clear of the building");
       v.rise = 0;
       if (v.travel && blocked(v.x, v.z)) {
         notice("Move clear of cover to resume combat");
@@ -277,6 +285,8 @@ export function pilot(b, cam, scene, notice) {
       v.hp = Math.min(100, v.hp + 38);
       v.kits--;
       v.wound = null;
+      v.bleed = 0;
+      v.blood = Math.max(v.blood ?? 100, 65);
       v.bandage = 0;
     }
     if (v.reload && b.time >= v.reload) {
@@ -296,7 +306,7 @@ export function pilot(b, cam, scene, notice) {
       v.x += step * (side * Math.cos(yaw) - f * Math.sin(yaw));
       v.z -= step * (side * Math.sin(yaw) + f * Math.cos(yaw));
       v.speed = f || side ? speed : 0;
-      const h = obstacle(b, v.x, v.z, 1.3);
+      const h = roomAt(b, v.x, v.z) || obstacle(b, v.x, v.z, 1.3);
       const y = Math.max(
         surface(b, v.x, v.z) + 4.4,
         h ? roof(h) + 2 : -Infinity,
@@ -308,6 +318,7 @@ export function pilot(b, cam, scene, notice) {
     }
     v.lift = null;
     const len = Math.hypot(f, side);
+    work(b, v, len);
     if (keys.has("c") || keys.has("control")) v.prone = false;
     v.crouch = keys.has("control") || keys.has("c");
     v.sprinting =
@@ -465,29 +476,14 @@ export function pilot(b, cam, scene, notice) {
     );
     d.y += cone * (b.rng() * 2 - 1);
     d.normalize();
-    const { hit, distance } = trace(b, cam.position, d);
-    if (hit?.u?.side) {
-      const amount =
-        { head: 114, body: 53, legs: 32 }[hit.zone] *
-        clamp(1 - (distance - 65) / 480, 0.6, 1) *
-        (v.weapon ? 0.68 : 1);
-      b.hurt(hit.u, hit.i, amount);
-      v.hit = b.time + 0.17;
-      v.kill = !b.hp[hit.i];
-      xp(b, v.kill ? 14 : 3);
-      if (v.kill) b.career.marks++;
-      hit.u.contact = b.time + 8;
-    } else if (hit?.u) notice("Friendly · fire blocked");
-    const end = cam.position.clone().addScaledVector(d, distance);
+    launchRound(b, cam.position, d, 0, -1, v.weapon);
     b.emit("rifle", {
       x: v.x,
       z: v.z,
-      tx: end.x,
-      ty: end.y,
-      tz: end.z,
+      y: cam.position.y,
       own: true,
       weapon: v.weapon,
-      impact: !hit?.u && distance < 320,
+      physical: true,
     });
     v.ammo--;
     if (!v.ammo)

@@ -288,6 +288,7 @@ export function care(b) {
       for (const j of h.patients) {
         if (b.hp[j]) {
           b.hp[j] = 100;
+          delete b.wounds[j];
           h.treated++;
           b.rescued[h.side]++;
         }
@@ -316,13 +317,15 @@ export function care(b) {
       p.hp = Math.min(100, p.hp + 12);
       p.reserve = Math.max(p.reserve, p.weapon ? 36 : 120);
       p.wound = null;
+      p.bleed = 0;
+      p.blood = 100;
       p.kits = 2;
     }
   }
   b.casualties = b.casualties.filter((c) => {
     const i = c.i,
       u = b.units[Math.floor(i / 100)];
-    if (!b.hp[i] || b.hp[i] >= 53 || !b.inCare[i]) {
+    if (!b.hp[i] || (b.hp[i] >= 53 && !b.wounds[i]) || !b.inCare[i]) {
       b.inCare[i] = 0;
       return false;
     }
@@ -342,7 +345,7 @@ export function care(b) {
     }
     if (h.waiting === i) return true;
     const medic = pl.start + 9;
-    if (b.hp[medic] && medic !== i) {
+    if (b.hp[medic] && b.riding[medic] == null && medic !== i) {
       const m = b.local.get(medic),
         q = b.local.get(i);
       if (m && q && range(m, q) > 3) {
@@ -354,6 +357,7 @@ export function care(b) {
         (serviceStrength(b, u.division, "Medical") ? 4 : 7)
       ) {
         b.hp[i] = Math.min(100, b.hp[i] + 47);
+        delete b.wounds[i];
         b.rescued[u.side]++;
         b.inCare[i] = 0;
         if (m) delete m.aid;
@@ -368,13 +372,15 @@ export function care(b) {
       near = sector.posts.some((q) => range(q, p) < 62);
     if (near && b.truce <= b.time) xp(b, 3);
   }
-  if (p.hp < 65 && b.time - p.hurt > 5) {
+  if ((p.hp < 65 || p.bleed) && b.time - p.hurt > 5) {
     for (const s of b.local.values())
       if (!s.u.side && s.i % 25 === 9 && range(s, p) < 22) {
         s.assist = b.time + 3;
         if (range(s, p) < 3.4) {
           p.hp = Math.min(100, p.hp + 14);
           p.wound = null;
+          p.bleed = 0;
+          p.blood = 100;
           signal(b, "medic", "Medic  /  Stay still. I have you.", p, false);
         }
         break;
@@ -385,6 +391,7 @@ export function injure(b, n) {
   const p = b.player;
   if (!p || b.time < p.safe) return;
   p.hp = Math.max(0, p.hp - n);
+  if (n > 14) p.bleed = Math.max(p.bleed || 0, 1.1);
   p.hurt = b.time;
   p.wound = ["Leg", "Arm", "Chest"][Math.floor(b.rng() * 3)];
 }

@@ -1,9 +1,9 @@
 import { height, surface } from "./terrain.js";
 
 // The renderer and shot tests share these parts. Doors face north and south.
-// Keep multi-storey structures solid until their interiors have navigation.
+export const levels = (h) => h.remaining ?? h.floors;
 export function configureShelter(h) {
-  if (h.kind !== "urban" || h.floors !== 1) return;
+  if (h.kind !== "urban") return;
   const samples = [];
   for (let x = -6; x <= 6; x += 3)
     for (let z = -5; z <= 5; z += 2.5) samples.push(height(h.x + x, h.z + z));
@@ -29,22 +29,26 @@ export function parts(h, add) {
   const color = h.hp < h.max * 0.68 ? 0x756c62 : 0xb7ab94,
     concrete = 0x777974;
   const box = (x, y, z, w, t, l, c = color) =>
-    add(h.x + x, h.deck + y, h.z + z, w, t, l, c);
+    add(h.x + x, h.deck + y + level * 4, h.z + z, w, t, l, c);
+  let level = 0;
   box(0, -1.1, 0, 13, 2.2, 11, concrete);
-  for (const k of [-1, 1]) {
-    // Side windows and a lintel over each entrance.
-    box(k * 6.34, 0.52, 0, 0.32, 1.04, 11);
-    box(k * 6.34, 3.29, 0, 0.32, 1.02, 11);
-    for (const s of [-1, 1]) {
-      box(k * 6.34, 1.91, s * 3.95, 0.32, 1.74, 3.1);
-      box(s * 4, 1.9, k * 5.34, 5, 3.8, 0.32);
+  for (; level < levels(h); level++) {
+    for (const k of [-1, 1]) {
+      // Side windows and a lintel over each entrance.
+      box(k * 6.34, 0.52, 0, 0.32, 1.04, 11);
+      box(k * 6.34, 3.29, 0, 0.32, 1.02, 11);
+      for (const s of [-1, 1]) {
+        box(k * 6.34, 1.91, s * 3.95, 0.32, 1.74, 3.1);
+        box(s * 4, 1.9, k * 5.34, 5, 3.8, 0.32);
+      }
+      box(0, 3.26, k * 5.34, 3, 1.08, 0.32);
+      if (level) box(0, 0.52, k * 5.34, 3, 1.04, 0.32);
+      else box(0, 2.92, k * 5.57, 3.45, 0.25, 0.17, 0xf5b654);
+      box(4, 3.89, k * 3.5, 2.4, 0.22, 4, concrete);
     }
-    box(0, 3.26, k * 5.34, 3, 1.08, 0.32);
-    box(0, 2.92, k * 5.57, 3.45, 0.25, 0.17, 0xf5b654);
-    box(4, 3.89, k * 3.5, 2.4, 0.22, 4, concrete);
+    box(-1.85, 3.89, 0, 9.3, 0.22, 11, concrete);
+    box(5.85, 3.89, 0, 1.3, 0.22, 11, concrete);
   }
-  box(-1.85, 3.89, 0, 9.3, 0.22, 11, concrete);
-  box(5.85, 3.89, 0, 1.3, 0.22, 11, concrete);
 }
 export function floorFor(b, actor, x = actor.x, z = actor.z) {
   const h = roomAt(b, x, z);
@@ -56,16 +60,30 @@ export function ladderHint(b, a) {
   if (!h) return "";
   if (a.climbing) return "Climbing";
   if (Math.hypot(a.x - h.x - 4, a.z - h.z) < 1.45)
-    return a.rise ? "T   Climb down" : "T   Climb to roof";
+    return a.rise >= levels(h)
+      ? "T   Climb down"
+      : a.rise
+        ? "T   Up  ·  Y   Down"
+        : levels(h) === 1
+          ? "T   Climb to roof"
+          : "T   Climb to floor 2";
   return a.rise
-    ? "Roof  ·  Return to the yellow ladder"
+    ? (a.rise >= levels(h) ? "Roof" : "Floor " + (1 + a.rise)) +
+        " · Return to the yellow ladder"
     : "Look for the yellow ladder";
 }
-export function climb(b, a) {
+export function climb(b, a, down = false) {
   const h = roomAt(b, a.x, a.z);
   if (!h || a.climbing || Math.hypot(a.x - h.x - 4, a.z - h.z) >= 1.45)
     return false;
-  a.climbing = { start: b.time, down: !!a.rise, x: a.x, z: a.z };
+  if (down && !a.rise) return false;
+  a.climbing = {
+    start: b.time,
+    from: a.rise || 0,
+    down: down || a.rise >= levels(h),
+    x: a.x,
+    z: a.z,
+  };
   return true;
 }
 export function advanceClimb(b, a) {
@@ -76,14 +94,20 @@ export function advanceClimb(b, a) {
     a.rise = 0;
     return false;
   }
-  if (!a.climbing) return false;
+  if (!a.climbing) {
+    if (a.rise > levels(h)) a.rise = levels(h);
+    return false;
+  }
   const c = a.climbing,
     t = Math.min(1, (b.time - c.start) / 1.9);
   const blend = Math.min(1, t * 5);
   a.x = c.x + (h.x + 4 - c.x) * blend;
   a.z = c.z + (h.z - c.z) * blend;
   const q = Math.max(0, (t - 0.2) / 0.8);
-  a.rise = c.down ? 1 - q : q;
+  a.rise = Math.max(
+    0,
+    Math.min(levels(h), (c.from ?? (c.down ? 1 : 0)) + (c.down ? -q : q)),
+  );
   if (t >= 1) a.climbing = null;
   return true;
 }
@@ -131,10 +155,7 @@ export function seekRoom(b, s) {
       [0, s.door * 6.5],
       [0, 0],
       ...(s.u.role === "sniper"
-        ? [
-            [4, 0, true],
-            [1, 2],
-          ]
+        ? [...Array.from({ length: levels(h) }, () => [4, 0, true]), [1, 2]]
         : [[5, 0]]),
     ];
   }
@@ -148,7 +169,11 @@ export function seekRoom(b, s) {
     }
     s.stay ??= b.time + 12;
     if (b.time < s.stay) return true;
-    s.route = [...(s.rise ? [[4, 0, true]] : []), [0, 0], [0, s.door * 7]];
+    s.route = [
+      ...(s.rise ? Array.from({ length: s.rise }, () => [4, 0, true]) : []),
+      [0, 0],
+      [0, s.door * 7],
+    ];
     s.stay = null;
     s.leaving = true;
   }
@@ -157,7 +182,7 @@ export function seekRoom(b, s) {
     dz = h.z + z - s.z;
   const d = Math.hypot(dx, dz);
   if (d < 0.2) {
-    if (ladder) climb(b, s);
+    if (ladder && (s.leaving || !(s.rise >= levels(h)))) climb(b, s, s.leaving);
     s.route.shift();
     return true;
   }

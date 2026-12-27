@@ -106,7 +106,7 @@ export function scanDrone(b) {
       continue;
     for (let j = 0; j < 100; j += 7) {
       const i = u.i + j;
-      if (!b.hp[i] || b.inCare[i] === 2) continue;
+      if (b.riding[i] != null || !b.hp[i] || b.inCare[i] === 2) continue;
       const q = b.position(u, i, {});
       q.y = Math.max(-1, height(q.x, q.z)) + 1.5;
       if (see(u, q)) break;

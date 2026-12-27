@@ -1,3 +1,4 @@
+import { mountHQ } from "./headquarters.js";
 import { Movement, binding, mountStick } from "./controls.js";
 import { ladderHint } from "./shelters.js";
 import { planner } from "./staging.js";
@@ -429,6 +430,11 @@ function hud(now) {
     $("health").textContent =
       "HP  " +
       Math.ceil(v.hp) +
+      (v.dig
+        ? " · DIG " + Math.max(0, Math.ceil(4 - b.time + v.dig.start)) + "s"
+        : v.bleed
+          ? " · BLOOD " + Math.ceil(v.blood ?? 100) + "% · X"
+          : "") +
       "   /   " +
       v.kits +
       " kits" +
@@ -560,6 +566,8 @@ function panel() {
       btn.onclick = () => {
         for (let h of b.houses) {
           h.hp = h.max;
+          delete h.remaining;
+          delete h.shedAt;
           h.burn = 0;
         }
         b.damage++;
@@ -1086,7 +1094,8 @@ function controls() {
     el.title = supports[i].name + " · " + supports[i].cost + " supply";
   });
   window.addEventListener("keydown", (e) => {
-    if (options.open || dialog.open) return;
+    if (options.open || dialog.open || $("boardHQ").open || $("classHQ").open)
+      return;
     if (e.repeat) {
       if (
         !command &&
@@ -1399,6 +1408,7 @@ async function start() {
   desk.bind();
   driver = pilot(b, cam, scene, notice);
   controls();
+  mountHQ(b, setup, () => active);
   if (b.lastFoot) {
     active = b.lastFoot.active;
     deployment = b.lastFoot.deployment;
@@ -1431,6 +1441,16 @@ async function start() {
     acc = 0,
     lastRender = -1000;
   function frame(now) {
+    if (b.planning) {
+      last = now;
+      if ((!lastHud || now - lastHud > 85) && !$("boardHQ").open) {
+        hud(now);
+        lastHud = now;
+      }
+      $("loading")?.remove();
+      requestAnimationFrame(frame);
+      return;
+    }
     let dt = clamp((now - last) / 1000, 0, 0.2);
     last = now;
     const delta =

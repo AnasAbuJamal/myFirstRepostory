@@ -8,6 +8,7 @@ const profiles = {
   collapse: [800, 44, 0.64],
   glass: [130, 14, 0.38],
   whiz: [35, 4, 0.35],
+  impact: [155, 14, 0.32],
   reload: [8, 2, 0.46],
   creak: [180, 25, 0.29],
   smolder: [85, 8, 0.16],

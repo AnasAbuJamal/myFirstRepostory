@@ -126,6 +126,8 @@ export function manage(b, p, act) {
       )
       .slice(0, 8)) {
       h.hp = h.max;
+      delete h.remaining;
+      delete h.shedAt;
       h.burn = 0;
     }
     b.damage++;

@@ -560,6 +560,7 @@ function planner(battle, onStart) {
     R.restore(), (board.style.cursor = drag ? "grabbing" : "grab");
   }
   return {
+    readPlan: () => structuredClone(plan),
     draw: draw,
     grab: grab,
     slide: slide,
