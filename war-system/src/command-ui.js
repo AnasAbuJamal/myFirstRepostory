@@ -6,7 +6,7 @@ import {
   mobilize,
   groupMarch,
 } from "./forces.js";
-import { orbit, hover, droneGoal, project, taskDrone } from "./recon.js";
+import { steer, hover, droneGoal, project, taskDrone } from "./recon.js";
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString("en-US");
 const distance = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -137,8 +137,7 @@ export function commandDesk(b, api) {
     $("follow").onclick = () => (d.follow >= 0 ? hover(d) : follow());
     $("moveFromAir").onclick = () => api.plot();
     $("topDown").onclick = () => {
-      if (d.follow < 0) hover(d);
-      orbit(d, 0, d.pitch > 1.4 ? 0.93 : 1.558);
+      steer(d, d.yaw, d.pitch > 1.4 ? 0.93 : 1.558);
     };
     for (const el of $("optics").children)
       el.onclick = () => optical(+el.value);
@@ -487,7 +486,12 @@ export function commandDesk(b, api) {
       c.fillStyle = "#eeffc8";
       c.font = "bold 12px monospace";
       c.textAlign = "left";
-      const status = (gap) => (gap > 5 ? "TRANSIT  " + nm(gap) : "ON STATION");
+      const status = (gap) =>
+        d.manualSpeed
+          ? "FLYING  " + d.manualSpeed.toFixed(0) + " m/s"
+          : gap > 5
+            ? "TRANSIT  " + nm(gap)
+            : "HOVER";
       const lines = [
         "UAV 01    /    " + status(distance(d, droneGoal(d))),
         "ALT " + Math.round(d.alt) + " M    " + d.zoom + "× OPTICAL",

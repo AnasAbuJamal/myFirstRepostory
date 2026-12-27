@@ -4,6 +4,17 @@ Plan a battle across five fronts, direct formations, observe from a drone or joi
 
 ![Frontline battle setup](preview/frontline.jpg)
 
+## Moving around
+
+- Choose **Infantry** or **Drone**. Use WASD or the arrow keys. The physical keys work with Latin and Arabic layouts. Move the circular pad with a mouse or touch if you prefer.
+- **Infantry** captures the mouse on desktop. Press **L** to release it and show the pad, then drag the view to look around. Press **L** again or select **Mouse look** to recapture. Tab opens Command. If the browser releases the mouse or declines capture, Infantry stays active.
+- **Drone** turns in place when you drag. Q and E adjust altitude. Manual movement cancels tracking. The map still sends the drone to a location. Clicking the 3D view only gives an order when a move or support order is selected.
+- The top left shows movement speed. If a wall, roof edge or vehicle blocks walking, step sideways or back. Switch to Command with Tab to issue orders.
+
+| Drone | Infantry with the mouse released |
+| --- | --- |
+| ![Drone controls](preview/drone-controls.jpg) | ![Infantry pad](preview/infantry-controls.jpg) |
+
 ## Start a battle
 
 1. In **Overview**, choose the size of each army independently (2,500, 10,000 or 25,000). Choose battle intensity, duration, opening attack and starting view. The defaults are playable. **Advanced options** contains attack timing and coverage, lighting, speed and seed.
@@ -20,7 +31,7 @@ Amber footprints on the map show enterable buildings. Walk through the yellow-tr
 | --- | --- |
 | ![Ladder room](preview/interior.jpg) | ![Roof](preview/roof.jpg) |
 
-[Previous setup](preview/war-room.jpg) · [Drone view](preview/flight.jpg)
+[Previous setup](preview/war-room.jpg) · [Earlier drone view](preview/flight.jpg)
 
 ## How movement works
 
@@ -40,7 +51,7 @@ npm test
 npm run build
 ~~~
 
-Open **Ashen-Pass.html** in a desktop WebGL 2 browser with hardware acceleration. The build embeds the models, code, voices and fonts. Start battle enables audio. Press M to mute or unmute. The settings panel has a volume slider and a radio voice switch. Try Balanced or Low quality on slower GPUs. A fresh game starts with 50,000 soldiers and an open-ended clock that shows elapsed time. Peace or surrender ends that battle. Settings also offers 5,000 and 20,000 soldiers and timed battles of 30, 35, 45 or 60 minutes on restart. The higher score wins when the countdown ends.
+Open **Ashen-Pass.html** in a desktop WebGL 2 browser with hardware acceleration. The build embeds the models, code, voices and fonts. Start battle enables audio. Press M to mute or unmute. The settings panel has a volume slider and a radio voice switch. Balanced is the default. Select High for dynamic shadows or Low to reduce the rendering load. A fresh game starts with 50,000 soldiers and an open-ended clock that shows elapsed time. Peace or surrender ends that battle. Settings also offers 5,000 and 20,000 soldiers and timed battles of 30, 35, 45 or 60 minutes on restart. The higher score wins when the countdown ends.
 
 ## Direct a formation
 
@@ -96,13 +107,13 @@ A march to land at least 720 m from the selected sector centre sets a forward po
 | Map navigation | Drag, wheel or zoom buttons |
 | Support from Command or Drone | 1–6 and select a point, Esc cancels |
 | Drone camera | WASD, Shift, drag, wheel, V aerial, Q/E altitude, G hover, H recenter |
-| Enter combat | Infantry captures the mouse. Arrow keys also turn |
-| Movement | WASD, Shift sprint, hold C or Ctrl to crouch, Z prone or stand |
+| Enter combat | Infantry captures the mouse. L releases or recaptures it |
+| Movement | WASD, arrows or pad, Shift sprint, hold C or Ctrl to crouch, Z prone or stand |
 | Maneuver | Q / E lean, Space climbs a low barrier or freestanding wall directly ahead |
 | Weapons | 1 rifle, 2 sidearm, left fire, hold right to aim, B rifle fire mode, R reload, I inspect |
 | Treatment | X uses a dressing. Approach a friendly field hospital to heal and replenish |
 | Field orders | F after promotion, with a nearby friendly company |
-| Return to Command | Tab or Esc from Infantry |
+| Return to Command | Tab from Infantry |
 | Pause | P in Infantry, Space otherwise |
 | Sound and lighting | M for audio. Settings offers daylight, night or a cycle. Weather stays fixed |
 

@@ -454,7 +454,7 @@
           </div>
         </section>
         <div id="feed">
-          <canvas id="view" aria-label="3D battlefield"></canvas>
+          <canvas id="view" tabindex="-1" aria-label="3D battlefield"></canvas>
           <div class="shade"></div>
           <canvas id="sensor"></canvas>
           <div id="markers"></div>
@@ -566,6 +566,25 @@
     <div class="mapframe glass">
       <canvas id="map" aria-label="Field map"></canvas>
     </div>
+    <div
+      id="stick"
+      aria-label="Drag to move"
+      title="Drag to move · WASD or arrow keys"
+    >
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <path
+          d="M43 16L50 10L57 16M43 84L50 90L57 84M16 43L10 50L16 57M84 43L90 50L84 57"
+        /></svg
+      ><i></i>
+    </div>
+    <div id="freeFoot">
+      <button id="toCommand">Command</button
+      ><button id="lock">Mouse look</button>
+    </div>
+    <div id="freeActions">
+      <button id="reloadFoot">Reload</button
+      ><button id="shootFoot">Fire</button>
+    </div>
     <div id="flight">
       <button id="follow">Track</button>
       <div id="optics">
@@ -599,7 +618,7 @@
           Recenter
         </button>
       </div>
-      <div class="hint">WASD move　 Q/E height　 Drag to rotate　 G hover</div>
+      <div class="hint">WASD or arrows　 Q/E height　 Drag to look</div>
     </div>
     <dialog id="review">
       <small>FINAL REVIEW　 /　 WAITING TO START</small>
@@ -696,8 +715,9 @@
       <details id="droneKeys">
         <summary>Drone controls</summary>
         <p>
-          Use WASD to fly, Q to descend and E to climb. Drag to turn, scroll to
-          zoom and press V for overhead view. Use Track to follow a formation.
+          Fly with WASD, the arrow keys or the circular pad. Use Q to descend
+          and E to climb. Drag to turn, scroll to zoom and press V for overhead
+          view. Use Track to follow a formation.
         </p>
         <p>
           G hovers in place. H returns to the selected front. Tab opens Command.
@@ -706,8 +726,10 @@
       <details id="footKeys">
         <summary>Infantry controls</summary>
         <p>
-          WASD moves. Use the mouse to look, hold right to aim and click left to
-          fire. R reloads, B changes fire mode and 1 or 2 switches weapons.
+          Move with WASD, arrows or the circular pad. Press L to release the
+          mouse. If the mouse is free, drag to look or select Mouse look. With
+          mouse capture, hold right to aim and click left to fire. R reloads, B
+          changes fire mode and 1 or 2 switches weapons.
         </p>
         <p>
           Shift sprints, C crouches, Z goes prone, Q and E lean. Space climbs
@@ -716,7 +738,7 @@
         </p>
         <p>
           X gives first aid. F opens field orders. U toggles travel. G starts
-          auto-run in travel mode. P pauses. Tab or Esc returns to Command.
+          auto-run in travel mode. P pauses. Tab returns to Command.
         </p>
       </details>
       <footer>

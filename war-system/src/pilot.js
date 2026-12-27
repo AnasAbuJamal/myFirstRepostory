@@ -67,7 +67,7 @@ export function pilot(b, cam, scene, notice) {
     cam.fov = 58;
     cam.updateProjectionMatrix();
   }
-  function blocked(x, z) {
+  function blocked(x, z, from = null) {
     return (
       obstacle(b, x, z) ||
       b.vehicles.some(
@@ -75,7 +75,13 @@ export function pilot(b, cam, scene, notice) {
           !v.parked &&
           !v.alt &&
           Math.abs(x - v.x) < 1.96 &&
-          Math.abs(z - v.z) < 2.6,
+          Math.abs(z - v.z) < 2.6 &&
+          // If a vehicle has moved over the player, let them step out.
+          !(
+            from &&
+            Math.abs(from.x - v.x) < 1.96 &&
+            Math.abs(from.z - v.z) < 2.6
+          ),
       )
     );
   }
@@ -343,13 +349,18 @@ export function pilot(b, cam, scene, notice) {
     const x = v.x + travel * (side * Math.cos(yaw) - f * Math.sin(yaw));
     const z = v.z - travel * (side * Math.sin(yaw) + f * Math.cos(yaw));
     const room = roomAt(b, v.x, v.z);
+    const ox = v.x,
+      oz = v.z;
     if (v.rise && room) {
       if (!roofEdge(v, room, x, v.z)) v.x = x;
       if (!roofEdge(v, room, v.x, z)) v.z = z;
     } else {
-      if (!blocked(x, v.z)) v.x = x;
-      if (!blocked(v.x, z)) v.z = z;
+      if (!blocked(x, v.z, v)) v.x = x;
+      if (!blocked(v.x, z, v)) v.z = z;
     }
+    v.walkSpeed = dt ? Math.hypot(v.x - ox, v.z - oz) / dt : 0;
+    v.stoppedByCover = !!(travel && len && v.walkSpeed < 0.02);
+    if (v.stoppedByCover) v.sprinting = v.moving = false;
     let lift = 0;
     if (v.vault) {
       const a = v.vault,

@@ -140,24 +140,33 @@ export function orbit(d, yaw, pitch, alt = d.alt) {
   d.x += next.x - old.x;
   d.z += next.z - old.z;
 }
+// Manual look and height changes pivot at the aircraft, not a remote point.
+export function steer(d, yaw, pitch, alt = d.alt) {
+  d.yaw = yaw;
+  d.pitch = Math.max(0.18, Math.min(1.56, pitch));
+  d.alt = Math.max(65, Math.min(620, alt));
+  hover(d);
+}
 export function manualFlight(d, keys, dt) {
   const forward = +keys.has("w") - keys.has("s"),
     right = +keys.has("d") - keys.has("a");
   const climb = +keys.has("e") - keys.has("q");
   const turn = +keys.has("arrowleft") - keys.has("arrowright");
   const tilt = +keys.has("arrowdown") - keys.has("arrowup");
-  if (!dt || !(forward || right || climb || turn || tilt)) return;
-  if (forward || right || d.follow < 0) hover(d);
-  const speed = keys.has("shift") ? 144 : 65;
-  orbit(
+  if (!dt || !(forward || right || climb || turn || tilt)) return 0;
+  const before = d.alt;
+
+  const speed = keys.has("shift") ? 120 : 44;
+  steer(
     d,
     d.yaw + turn * dt * 1.3,
     d.pitch + tilt * dt * 0.85,
-    d.alt + climb * speed * dt,
+    d.alt + climb * (keys.has("shift") ? 120 : 65) * dt,
   );
   const distance =
     (dt * speed) / d.zoom / Math.max(1, Math.hypot(forward, right));
   d.x += distance * (right * Math.cos(d.yaw) - forward * Math.sin(d.yaw));
   d.z -= distance * (forward * Math.cos(d.yaw) + right * Math.sin(d.yaw));
   if (forward || right) hover(d);
+  return Math.hypot(distance * forward, distance * right, d.alt - before) / dt;
 }

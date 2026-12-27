@@ -1080,8 +1080,8 @@ body.deployed :is(header, #camera, #support, .mapframe, #markers) {
 body.deployed:not(.command) #feed {
   inset: 0;
 }
-body.deployed,
-body.deployed * {
+body.deployed.locked,
+body.deployed.locked * {
   cursor: none !important;
 }
 body.deployed .combat {
@@ -2914,4 +2914,108 @@ body.weapons #camera .hint {
 #options details p {
   margin: 9px 0 3px;
   line-height: 1.45;
+}
+#stick,
+#freeFoot,
+#freeActions {
+  display: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  position: fixed;
+  z-index: 7;
+}
+body:not(.command, .planning, .weapons, .locked) #stick {
+  display: grid;
+  place-items: center;
+  left: calc(min(19vw, 250px) + 36px);
+  bottom: 24px;
+  width: clamp(88px, 8vw, 112px);
+  aspect-ratio: 1;
+  border: 1px solid #a6d5e794;
+  border-radius: 50%;
+  cursor: grab;
+  background: radial-gradient(#6edfe323, #071622bd);
+  box-shadow: inset 0 0 0 5px #06182140;
+}
+#stick svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #d8f5ff;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+#stick i {
+  width: 32%;
+  aspect-ratio: 1;
+  background: #abebf5c9;
+  border: 1px solid white;
+  border-radius: 50%;
+  box-shadow: 0 2px 12px #06172396;
+}
+#stick.held i {
+  background: var(--cyan);
+}
+body.deployed:not(.locked) #stick {
+  left: 3%;
+  bottom: 130px;
+}
+body.deployed:not(.locked) #freeFoot,
+body.deployed:not(.locked, .travel) #freeActions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  right: 3%;
+}
+#freeFoot {
+  top: 16px;
+}
+#freeActions {
+  bottom: 132px;
+}
+#freeActions button,
+#freeFoot button {
+  background: #081722db;
+  color: #fff;
+  min-height: 42px;
+  padding: 8px 14px;
+  touch-action: none;
+}
+#freeActions #shootFoot {
+  border: 1px solid #f5ce8c;
+  color: #ffe4ac;
+  min-height: 60px;
+  min-width: 70px;
+}
+#view:focus {
+  outline: none;
+}
+body.deployed:not(.locked) #view {
+  cursor: grab;
+}
+@media (max-width: 920px) {
+  body:not(.command, .planning, .weapons, .locked, .deployed) #stick {
+    left: 12px;
+    bottom: calc(15vw + 36px);
+  }
+  #freeFoot {
+    top: 56px;
+  }
+}
+@media (pointer: coarse) {
+  #lock {
+    display: none;
+  }
+}
+body.deployed #healthBox {
+  white-space: normal;
+  text-align: left;
+}
+body.deployed #healthBox b {
+  white-space: pre;
+}
+body.deployed:not(.locked) #stick {
+  bottom: 138px;
 }
