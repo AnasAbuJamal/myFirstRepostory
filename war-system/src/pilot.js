@@ -1,3 +1,4 @@
+import { roomAt, climb, advanceClimb, floorFor, roofEdge } from "./shelters.js";
 import { deploymentPoint } from "./front.js";
 import { xp, signal, fieldOrder, range, scopes } from "./command.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -137,7 +138,13 @@ export function pilot(b, cam, scene, notice) {
   function act(key, yaw) {
     const v = unit;
     if (!v || v.hp <= 0 || v.vault || b.time < v.swap) return;
+    if (v.climbing) return;
+    if (key === "t" && !v.travel) {
+      if (!climb(b, v)) notice("Stand beside a yellow ladder");
+      return;
+    }
     if (key === "u") {
+      v.rise = 0;
       if (v.travel && blocked(v.x, v.z)) {
         notice("Move clear of cover to resume combat");
         return;
@@ -331,11 +338,18 @@ export function pilot(b, cam, scene, notice) {
                 : v.aim
                   ? 2.1
                   : 3.65) * (v.wound === "Leg" ? 0.57 : 1);
-    const travel = (dt * speed) / Math.max(1, len);
+    const climbing = advanceClimb(b, v);
+    const travel = climbing ? 0 : (dt * speed) / Math.max(1, len);
     const x = v.x + travel * (side * Math.cos(yaw) - f * Math.sin(yaw));
     const z = v.z - travel * (side * Math.sin(yaw) + f * Math.cos(yaw));
-    if (!blocked(x, v.z)) v.x = x;
-    if (!blocked(v.x, z)) v.z = z;
+    const room = roomAt(b, v.x, v.z);
+    if (v.rise && room) {
+      if (!roofEdge(v, room, x, v.z)) v.x = x;
+      if (!roofEdge(v, room, v.x, z)) v.z = z;
+    } else {
+      if (!blocked(x, v.z)) v.x = x;
+      if (!blocked(v.x, z)) v.z = z;
+    }
     let lift = 0;
     if (v.vault) {
       const a = v.vault,
@@ -395,7 +409,7 @@ export function pilot(b, cam, scene, notice) {
     flash.intensity = v.ready - b.time > 0.077 ? 4 : 0;
     cam.fov = 68 - (v.weapon ? 15 : 26) * v.ads + (v.sprinting ? 4 : 0);
     cam.updateProjectionMatrix();
-    const ground = surface(b, v.x, v.z);
+    const ground = floorFor(b, v);
     v.swimming = ground === -1;
     return {
       x: (v.viewX = v.x + Math.cos(yaw) * v.lean),
@@ -411,6 +425,7 @@ export function pilot(b, cam, scene, notice) {
     if (
       !v ||
       v.travel ||
+      v.climbing ||
       v.hp <= 0 ||
       b.time + 1e-6 < v.ready ||
       v.reload ||

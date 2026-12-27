@@ -9,7 +9,7 @@ export function initializeForces(b, legacy = false) {
   }));
   for (const u of b.units) {
     if (u.duty) continue;
-    const k = b.total / 5000;
+    const k = b.sizes[u.side] / 2500;
     u.duty =
       legacy || k < 1
         ? "field"

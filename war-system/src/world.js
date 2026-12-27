@@ -10,7 +10,7 @@ export function worldState(b) {
     record: { ...b.career, rankName: ranks[b.career.rank] },
     score: b.score,
     alliance: b.pact,
-    losses: b.alive.map((n) => b.total / 2 - n),
+    losses: b.alive.map((n, side) => (b.sizes?.[side] ?? b.total / 2) - n),
     surrenders: b.surrendered,
     sectors: b.points.map((p) => ({
       id: p.id,

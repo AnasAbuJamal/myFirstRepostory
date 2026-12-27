@@ -2337,3 +2337,581 @@ body.planning #planningLabel {
     display: none;
   }
 }
+/* War room */
+.planning main {
+  grid-template-columns: minmax(0, 1fr) clamp(362px, 30vw, 440px);
+}
+.planning aside {
+  overflow: hidden;
+}
+body.planning #planner {
+  display: flex !important;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  gap: 0;
+}
+.planHead,
+#planBody,
+#planner #launch {
+  padding: 0 24px;
+}
+.planHead {
+  padding-top: 22px;
+}
+#planner h2 {
+  font: 36px Cond;
+  margin: 3px 0 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+#planner .kicker {
+  font-size: 11px;
+}
+#planTabs,
+#paces,
+#sidePick,
+#planStorage,
+.paired,
+#assets {
+  display: flex;
+  gap: 7px;
+}
+#planTabs {
+  border-bottom: 1px solid #364952;
+}
+#planTabs button,
+#paces button,
+#sidePick button {
+  flex: 1;
+  height: 38px;
+  font: 15px Barlow;
+}
+#planTabs button {
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+#planTabs .active {
+  color: var(--cyan);
+  border-bottom: 3px solid var(--cyan);
+}
+#planBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-color: #4b6571 transparent;
+  scrollbar-width: thin;
+  padding-bottom: 12px;
+}
+#planner .planPage {
+  padding-top: 6px;
+}
+#planner p,
+#split,
+#areaCount {
+  color: #a7bdc9;
+  font: 14px/1.35 Barlow;
+  margin: 7px 0 4px;
+}
+#planner label {
+  font: 11px Barlow;
+  letter-spacing: 1.2px;
+  margin: 14px 0 6px;
+}
+#planner select,
+#planner input[type="number"] {
+  min-height: 0;
+  height: 37px;
+  background: #1a2c39;
+  border: 1px solid #374c5b;
+  color: white;
+  padding: 0 8px;
+  font: 15px Barlow;
+  min-width: 0;
+  width: 100%;
+  border-radius: 4px;
+}
+#planner input[type="range"] {
+  width: 100%;
+  accent-color: var(--cyan);
+  margin: 5px 0;
+}
+#planner [hidden] {
+  display: none !important;
+}
+.paired > div {
+  flex: 1;
+  min-width: 0;
+}
+#paces .active {
+  color: #ffd08d;
+  background: #40352a;
+  border-color: #d89d4c;
+}
+#sidePick {
+  margin: 11px 0;
+}
+#sidePick button:last-child.active {
+  color: var(--red);
+  background: #482c30;
+  border-color: #dd7067;
+}
+#split {
+  color: var(--cyan);
+}
+#stockLabel {
+  float: right;
+  color: #fff;
+}
+#planner #assets {
+  flex-wrap: wrap;
+  gap: 4px 13px;
+}
+#planner #assets label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: 0;
+  margin: 9px 0 3px;
+}
+#assets input {
+  accent-color: var(--cyan);
+  height: 16px;
+  width: 16px;
+}
+#planner #launch {
+  background: #0e1923;
+  border-top: 1px solid #304654;
+  padding-block: 12px 20px;
+  margin: 0;
+}
+#planStorage {
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 12px;
+}
+#planStorage button {
+  background: none;
+  border: 0;
+  color: #bacdd9;
+  font: 14px Barlow;
+  padding: 0;
+}
+#planStorage button:hover {
+  color: white;
+}
+#planMessage {
+  font-size: 12px;
+  color: #aaddcb;
+}
+#reviewPlan,
+#review #startBattle {
+  border: 0;
+  font: 19px Cond;
+  text-transform: uppercase;
+  letter-spacing: 0.85px;
+  height: 46px;
+  color: #0d1f29;
+  background: #67e1e6;
+  width: 100%;
+}
+#reviewPlan:hover,
+#review #startBattle:hover {
+  background: #a1f6ed;
+}
+#review {
+  width: min(534px, 95vw);
+  padding: 26px;
+}
+#reviewText div {
+  border-top: 1px solid #304450;
+  padding: 12px 0;
+}
+#reviewText span {
+  display: block;
+  color: #adc1cd;
+  white-space: pre-line;
+  margin-top: 4px;
+}
+#reviewText b {
+  font: 18px Cond;
+  letter-spacing: 0.4px;
+}
+#reviewText div:nth-child(3) b {
+  color: var(--cyan);
+}
+#reviewText div:nth-child(4) b {
+  color: var(--red);
+}
+#review footer {
+  gap: 10px;
+}
+#review footer button {
+  flex: 1;
+  height: 46px;
+  white-space: nowrap;
+}
+#planStamp,
+#mapTip {
+  display: none;
+}
+body.planning #planningLabel {
+  top: 16px;
+  bottom: auto;
+  left: 16px;
+  padding: 11px 15px;
+  pointer-events: auto;
+  background: #0e1a24ee;
+  gap: 2px;
+  border: 1px solid #4d5c64;
+  border-radius: 5px;
+}
+#planningLabel label {
+  font: 11px Barlow;
+  color: var(--muted);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+#planningLabel select {
+  background: transparent;
+  border: 0;
+  font: 21px Cond;
+  padding: 0 10px 0 0;
+  min-width: 164px;
+}
+#planningLabel option {
+  background: #142532;
+}
+#planningLabel #areaCount {
+  color: #aec2cd;
+  margin: 0;
+  font-size: 13px;
+}
+.planning #planStamp,
+.planning #mapTip {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  padding: 9px 13px;
+  border: 1px solid #485761;
+  border-radius: 4px;
+  background: #0c1721e6;
+}
+.planning #planStamp {
+  top: 16px;
+  right: 16px;
+  letter-spacing: 1.5px;
+  font: 12px Barlow;
+  color: #ffd28a;
+  gap: 9px;
+}
+#planStamp i {
+  width: 8px;
+  height: 11px;
+  border-inline: 3px solid;
+}
+.planning #mapTip {
+  bottom: 12px;
+  left: 18px;
+  font-size: 13px;
+  color: #dfedf0;
+}
+.planning #options .row:has(#duration, #scale, #light, #rate),
+.planning #restart {
+  display: none;
+}
+#planner #editForce {
+  margin: 14px 0 0;
+  padding: 14px 0;
+}
+#planner #leadName {
+  margin: 0;
+}
+@media (max-height: 830px) {
+  .planHead {
+    padding-top: 12px;
+  }
+  #planner h2 {
+    font-size: 27px;
+    margin: 2px 0;
+  }
+  #planner .planPage {
+    padding-top: 0;
+  }
+  #planTabs button,
+  #paces button,
+  #sidePick button {
+    height: 32px;
+    font-size: 14px;
+  }
+  #planner label {
+    margin: 9px 0 4px;
+  }
+  #planner select,
+  #planner input[type="number"] {
+    height: 32px;
+    font-size: 14px;
+  }
+  #planner p {
+    font-size: 13px;
+    margin: 6px 0 0;
+  }
+  #planner #launch {
+    padding-block: 9px 12px;
+  }
+  #planStorage {
+    margin-bottom: 7px;
+  }
+  #reviewPlan {
+    height: 40px;
+  }
+}
+@media (max-width: 1000px) {
+  .planning main {
+    grid-template-columns: minmax(0, 1fr) 316px;
+  }
+  .planHead,
+  #planBody,
+  #planner #launch {
+    padding-inline: 14px;
+  }
+  .planning #mapTip {
+    display: none;
+  }
+  .planning #planStamp {
+    font-size: 10px;
+    top: 9px;
+    right: 9px;
+    padding: 6px;
+  }
+  body.planning #planningLabel {
+    top: 9px;
+    left: 9px;
+    padding: 7px;
+  }
+  #planningLabel select {
+    min-width: 0;
+    font-size: 17px;
+  }
+}
+@media (max-width: 710px) and (min-height: 561px) {
+  .planning main {
+    grid-template-columns: 1fr;
+    grid-template-rows: 37% 63%;
+  }
+  #planner .kicker,
+  .planHead h2 {
+    display: none;
+  }
+  .planHead {
+    padding-top: 3px;
+  }
+  .planning .forces {
+    height: 37px;
+  }
+  .planning .army b {
+    font-size: 16px;
+  }
+  body.planning #planningLabel {
+    padding: 3px;
+    top: 4px;
+    left: 4px;
+    display: flex !important;
+  }
+  #planningLabel :is(label, #areaCount) {
+    display: none;
+  }
+  #planningLabel select {
+    font-size: 15px;
+  }
+  #planner #launch {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  #planStorage {
+    margin: 0;
+    gap: 5px;
+    flex: 1;
+    flex-wrap: wrap;
+  }
+  #planStorage button {
+    font-size: 12px;
+  }
+  #reviewPlan {
+    width: 49%;
+    font-size: 16px;
+  }
+  #planner #planBody {
+    min-height: 0;
+  }
+}
+/* Keep the essential settings visible. The map and review use the same team colors. */
+body.planning #planner {
+  background: linear-gradient(152deg, #172835 0%, #101c26 55%, #0e1922 100%);
+}
+#planner h2 {
+  font-size: 32px;
+  letter-spacing: 0.3px;
+  text-transform: none;
+  margin: 0 0 10px;
+}
+#planner #planTabs button {
+  color: #aabeca;
+  font-size: 16px;
+}
+#planner #planTabs button.active {
+  color: #78e5ee;
+}
+#planner #battlePage label {
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0.25px;
+  color: #c3d2dc;
+  margin-top: 17px;
+}
+#planner .counts label[for="blueSize"] {
+  color: #6ee5ed !important;
+}
+#planner .counts label[for="redSize"] {
+  color: #ff9988 !important;
+}
+#planner .counts select {
+  font: 23px Cond;
+  height: 45px;
+}
+#planner :is(select, input, button, summary):focus-visible,
+button:focus-visible {
+  outline: 2px solid #ffe0a0;
+  outline-offset: 2px;
+}
+#planner select {
+  border-radius: 6px;
+  background: #1b2e3b;
+}
+#planner #paces button {
+  border-radius: 6px;
+}
+#fineTune {
+  margin-top: 18px;
+  border-top: 1px solid #344955;
+  padding-top: 12px;
+}
+#fineTune summary {
+  color: #bcdae7;
+  cursor: pointer;
+  font-size: 15px;
+}
+#planner #summaryHint {
+  font-size: 13px;
+  color: #9cb4be;
+}
+#planner #reviewPlan {
+  font: 18px Barlow;
+  text-transform: none;
+  letter-spacing: 0;
+  border-radius: 6px;
+}
+#planner #planStorage button {
+  color: #b4cbd8;
+}
+#planner #launch {
+  background: #0c151ec9;
+}
+#droneControls {
+  display: grid;
+  grid-template-columns: 150px 86px;
+  gap: 0 14px;
+  background: #08161bea;
+  border: 1px solid #7893a455;
+  padding: 10px 14px;
+  border-radius: 6px;
+  margin-left: auto;
+  width: max-content;
+}
+#droneControls label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #ecf2fc;
+}
+#droneControls output {
+  color: var(--cyan);
+}
+#heightControl {
+  grid-column: 1;
+  accent-color: var(--cyan);
+  width: 100%;
+  height: 18px;
+  margin: 1px 0 0;
+  cursor: pointer;
+}
+#recenter {
+  grid-column: 2;
+  grid-row: 1/3;
+}
+#camera .hint {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  text-align: right;
+}
+body.weapons #droneControls,
+body.weapons #camera .hint {
+  display: none;
+}
+#atlas,
+#view {
+  touch-action: none;
+}
+@media (max-height: 780px) {
+  #planner #battlePage label {
+    margin-top: 11px;
+  }
+  #planner .counts select {
+    height: 38px;
+  }
+  #fineTune {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 780px) {
+  #camera {
+    right: 6px;
+    bottom: 8px;
+  }
+  #camera .hint {
+    display: none;
+  }
+  #droneControls {
+    grid-template-columns: 90px 63px;
+    padding: 6px;
+    gap: 0 7px;
+  }
+  #recenter {
+    padding: 3px;
+    font-size: 12px;
+  }
+  #droneControls label {
+    font-size: 11px;
+  }
+}
+#options details {
+  border-top: 1px solid #344754;
+  padding: 11px 0;
+}
+#options summary {
+  color: #9de7ed;
+  font-weight: 600;
+  cursor: pointer;
+}
+#options details p {
+  margin: 9px 0 3px;
+  line-height: 1.45;
+}

@@ -1,3 +1,4 @@
+import { intensity } from "./scenario.js";
 // A sighting is a dated observation, never a reference to a moving enemy.
 import { clamp, surface } from "./terrain.js";
 import { inventoryAt, link, headquarters, supply } from "./logistics.js";
@@ -190,69 +191,106 @@ function objectives(b) {
   }
 }
 function director(b, side) {
-  const team = b.dispatch[side],
-    t = b.time;
-  if (!headquarters(b, side)?.hp || t < b.truce) return;
-  const recent = Object.values(b.intel[side]).filter((q) => t - q.time < 12);
-  if (!recent.length) return;
-  const target = recent.reduce((a, q) =>
-    b.points[q.sector].activity > b.points[a.sector].activity ? q : a,
-  );
-  const p = b.points[target.sector];
-  if (
-    team.air <= t &&
-    p.activity >= 29 &&
-    link(b, p, side) === "Connected" &&
-    supply(p, side).fuel >= 12
-  ) {
-    const open = recent.find(
-      (q) =>
-        q.sector === p.id &&
-        t - q.time < 5 &&
-        !b.units.some(
-          (u) =>
-            u.side === side &&
-            u.duty === "field" &&
-            u.n &&
-            distance(u, q) < 112,
-        ) &&
-        !(side === 0 && b.player && distance(b.player, q) < 112),
+  let tempo = intensity[b.plan?.pace] || intensity.standard,
+    team = b.dispatch[side],
+    tNow = b.time;
+  if (!headquarters(b, side)?.hp || tNow < b.truce) return;
+  if (tempo !== intensity.standard && team.aviationFuel !== void 0) {
+    let l = b.points.filter(
+      (c) => link(b, c, side) === "Connected" && supply(c, side).fuel > 18,
     );
-    if (open) {
-      b.fly(side, open, 9, "jet", true);
-      team.air = t + 108;
-      supply(p, side).fuel -= 8;
-      if (!side) b.report(p.name + " · Air support confirmed", "net");
+    if (l.length && team.aviationFuel < 99) {
+      let c = supply(l[Math.floor(tNow / 4) % l.length], side),
+        u = Math.min(100 - team.aviationFuel, l.length * 0.45);
+      (team.aviationFuel += u), (c.fuel -= u);
     }
+  }
+  let recent = Object.values(b.intel[side]).filter((l) => tNow - l.time < 12);
+  if (!recent.length) return;
+  let target = recent.reduce((l, c) =>
+      b.points[c.sector].activity > b.points[l.sector].activity ? c : l,
+    ),
+    priority = b.points[target.sector];
+  if (b.plan?.armies[side].air !== false && team.air <= tNow) {
+    let l = tempo === intensity.standard,
+      u = (
+        l
+          ? recent
+          : recent
+              .slice()
+              .sort(
+                (f, h) =>
+                  b.points[h.sector].activity -
+                  b.points[f.sector].activity +
+                  ((h.sector === b.plan.sector) -
+                    (f.sector === b.plan.sector)) *
+                    18,
+              )
+      ).find((f) => {
+        let h = b.points[f.sector];
+        return tNow - f.time >= 5 ||
+          h.activity < tempo.threshold ||
+          (l
+            ? h !== priority ||
+              link(b, h, side) !== "Connected" ||
+              supply(h, side).fuel < 12
+            : team.aviationFuel < 8)
+          ? false
+          : !(side === 0 && b.player && distance(b.player, f) < 112) &&
+              !b.units.some(
+                (p) =>
+                  p.side === side &&
+                  p.duty === "field" &&
+                  p.n &&
+                  distance(p, f) < 112,
+              );
+      });
+    u &&
+      (b.fly(
+        side,
+        u,
+        9,
+        !l && (team.sorties || 0) % 2 === 0 ? "bomber" : "jet",
+        true,
+      ),
+      (team.sorties = (team.sorties || 0) + 1),
+      (team.air = tNow + tempo.air),
+      l ? (supply(priority, side).fuel -= 8) : (team.aviationFuel -= 8),
+      side ||
+        b.report(
+          b.points[u.sector].name + " \xB7 Air support confirmed",
+          "net",
+        ));
   }
   if (
     team.armor &&
-    team.next <= t &&
-    link(b, p, side) === "Connected" &&
-    p.activity >= 23
+    team.next <= tNow &&
+    link(b, priority, side) === "Connected" &&
+    priority.activity >= 23 &&
+    b.vehicles.filter(
+      (c) =>
+        c.side === side &&
+        c.hp > 0 &&
+        (c.kind === "tank" || c.kind === "apc") &&
+        distance(priority, c) < 800,
+    ).length < 4
   ) {
-    const nearby = b.vehicles.filter(
-      (v) =>
-        v.side === side &&
-        v.hp > 0 &&
-        (v.kind === "tank" || v.kind === "apc") &&
-        distance(p, v) < 800,
-    ).length;
-    if (nearby < 4) {
-      const base = b.bases[side];
-      b.vehicle(
-        side,
-        team.armor % 2 ? "tank" : "apc",
-        base.x + 39,
-        base.z,
-        { x: p.x + 35, z: p.z + (side ? -1 : 1) * 110 },
-        12,
-      );
-      team.next = t + 84;
-      team.armor--;
-      if (!side) b.report(p.name + " · Armor dispatched from HQ", "order");
-    }
+    let c = b.bases[side];
+    b.vehicle(
+      side,
+      team.armor % 2 ? "tank" : "apc",
+      c.x + 39,
+      c.z,
+      { x: priority.x + 35, z: priority.z + (side ? -1 : 1) * 110 },
+      12,
+    ),
+      (team.next = tNow + 84 * tempo.armor),
+      team.armor--,
+      side ||
+        b.report(priority.name + " \xB7 Armor dispatched from HQ", "order");
   }
+
+  const t = tNow;
   for (const report of recent) {
     const near = b.points[report.sector];
     if (distance(near, report) < 385 || distance(near, report) > 3600) continue;

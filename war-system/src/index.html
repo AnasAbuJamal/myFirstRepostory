@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
     />
-    <title>LumenVale • Battle Lines</title>
+    <title>LumenVale • Frontline</title>
     <!-- styles -->
   </head>
   <body class="command">
@@ -23,7 +23,7 @@
           <small>ASHEN PASS</small>
         </div>
       </div>
-      <div id="planTitle">BATTLE SETUP</div>
+      <div id="planTitle">WAR ROOM</div>
       <div id="tabs">
         <button id="ops" class="active">
           <svg viewBox="0 0 24 24">
@@ -43,7 +43,7 @@
             <path
               d="M12 2L22 8L12 14L2 8ZM2 12L12 18L22 12M2 16L12 22L22 16"
             /></svg
-          >Deploy
+          >Infantry
         </button>
         <button id="service" title="Service record and chain of command">
           <svg viewBox="0 0 24 24">
@@ -97,7 +97,19 @@
         </div>
         <div class="atlas">
           <div id="planningLabel">
-            <b id="areaTitle">Ashen Pass</b><span>◇　Capture points</span>
+            <label for="theatre">Starting front</label>
+            <select id="theatre">
+              <option value="0">A　 Pine Ridge</option>
+              <option value="1">B　 Northwatch</option>
+              <option value="2" selected>C　 Ashen Pass</option>
+              <option value="3">D　 Ironworks</option>
+              <option value="4">E　 Port Azure</option></select
+            ><span id="areaCount"></span>
+          </div>
+          <div id="planStamp"><i></i> WAITING TO START</div>
+          <div id="mapTip">
+            Drag units to move　 ·　 ◇ Objective　 ·　
+            <span style="color: #ffd082">■ Open building</span>
           </div>
           <canvas
             id="atlas"
@@ -238,37 +250,207 @@
       </section>
       <aside>
         <section id="planner">
-          <div class="kicker">ASHEN PASS &nbsp; / &nbsp; PREPARATION</div>
-          <h2>Set your lines</h2>
-          <p>
-            Drag a blue or red formation within its lane. Adjust either army, or
-            start with the current positions.
-          </p>
-          <label for="theatre">Front</label>
-          <select id="theatre">
-            <option value="0">A　 Pine Ridge</option>
-            <option value="1">B　 Northwatch</option>
-            <option value="2" selected>C　 Ashen Pass</option>
-            <option value="3">D　 Ironworks</option>
-            <option value="4">E　 Port Azure</option>
-          </select>
-          <span id="areaCount"></span>
-          <div id="editForce">
-            <div class="kicker" id="leadName"></div>
-            <label for="leadRole">Lead company</label>
-            <select id="leadRole">
-              <option value="infantry">Rifle infantry</option>
-              <option value="sniper">Snipers</option>
-              <option value="special">Special forces</option>
-              <option value="scout">Scouts</option>
-            </select>
-            <label for="depth">Distance from front <b id="metres"></b></label>
-            <input id="depth" type="range" min="184" max="610" />
+          <div class="planHead">
+            <h2>Set up battle</h2>
+            <div id="planTabs" role="group" aria-label="Battle setup">
+              <button>Overview</button><button>Armies</button
+              ><button>Positions</button>
+            </div>
           </div>
-          <button id="resetLine">Reset this front</button>
+          <div id="planBody">
+            <section id="battlePage" class="planPage">
+              <div class="paired counts">
+                <div>
+                  <label for="blueSize">Vanguard · You</label
+                  ><select id="blueSize">
+                    <option value="2500">2,500</option>
+                    <option value="10000">10,000</option>
+                    <option value="25000">25,000</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="redSize">Dominion · AI</label
+                  ><select id="redSize">
+                    <option value="2500">2,500</option>
+                    <option value="10000">10,000</option>
+                    <option value="25000">25,000</option>
+                  </select>
+                </div>
+              </div>
+              <label>Intensity</label>
+              <div id="paces" role="group" aria-label="Intensity">
+                <button value="standard">Standard</button
+                ><button value="heavy">Heavy</button
+                ><button value="massive">Massive</button>
+              </div>
+              <p id="paceCopy"></p>
+              <div class="paired">
+                <div>
+                  <label for="planDuration">Duration</label
+                  ><select id="planDuration">
+                    <option value="open">No time limit</option>
+                    <option value="30">30 min</option>
+                    <option value="35">35 min</option>
+                    <option value="45">45 min</option>
+                    <option value="60">60 min</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="planView">Starting view</label
+                  ><select id="planView">
+                    <option value="drone">Drone</option>
+                    <option value="command">Command</option>
+                    <option value="foot">Infantry</option>
+                  </select>
+                </div>
+              </div>
+              <label for="opening">Opening attack</label>
+              <select id="opening">
+                <option value="combined">Artillery + air raid</option>
+                <option value="guns">Artillery only</option>
+                <option value="air">Air raid only</option>
+                <option value="none">None · wait for contact</option>
+              </select>
+              <details id="fineTune">
+                <summary>Advanced options</summary>
+                <div class="paired" id="openingFields">
+                  <div>
+                    <label for="scope">Where</label
+                    ><select id="scope">
+                      <option value="selected">This front</option>
+                      <option value="all">All fronts</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="delay">Start after</label
+                    ><select id="delay">
+                      <option value="4">4 seconds</option>
+                      <option value="15">15 seconds</option>
+                      <option value="30">30 seconds</option>
+                      <option value="60">1 minute</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label for="planLight">Lighting</label
+                  ><select id="planLight">
+                    <option value="day">Day</option>
+                    <option value="night">Night</option>
+                    <option value="cycle">Day / night</option>
+                  </select>
+                </div>
+                <div class="paired">
+                  <div>
+                    <label for="planSpeed">Battle speed</label
+                    ><select id="planSpeed">
+                      <option value="0.5">0.5×</option>
+                      <option value="1">1×</option>
+                      <option value="2">2×</option>
+                      <option value="4">4×</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="planSeed">Troop seed</label
+                    ><input
+                      id="planSeed"
+                      type="number"
+                      min="1"
+                      max="9999999"
+                      step="1"
+                    />
+                  </div>
+                </div>
+                <p>Infantry always plays at 1×.</p>
+              </details>
+              <p id="summaryHint"></p>
+            </section>
+            <section id="armyPage" class="planPage" hidden>
+              <div id="sidePick">
+                <button>Vanguard</button><button>Dominion</button>
+              </div>
+              <label for="deployment">Starting deployment</label>
+              <select id="deployment">
+                <option value="light">Light</option>
+                <option value="normal">Balanced</option>
+                <option value="full">Reinforced</option>
+              </select>
+              <div id="split"></div>
+              <div class="paired">
+                <div>
+                  <label for="planArmor">Armor</label
+                  ><select id="planArmor">
+                    <option value="full">Full</option>
+                    <option value="light">Light</option>
+                    <option value="none">None</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="planGuns">Artillery</label
+                  ><select id="planGuns">
+                    <option value="full">Full</option>
+                    <option value="light">Light</option>
+                    <option value="none">None</option>
+                  </select>
+                </div>
+              </div>
+              <label for="planService">Rear support</label
+              ><select id="planService">
+                <option>Transport</option>
+                <option>Medical</option>
+                <option>Engineers</option>
+              </select>
+              <label for="stocks">Depot supplies <b id="stockLabel"></b></label
+              ><input id="stocks" type="range" min="25" max="100" step="5" />
+              <div id="assets">
+                <label
+                  ><input id="aircraft" type="checkbox" /> Jets &amp;
+                  bombers</label
+                >
+                <label
+                  ><input id="helicopters" type="checkbox" /> Helicopters</label
+                >
+                <label><input id="ships" type="checkbox" /> Warship</label>
+              </div>
+              <p id="assetCount"></p>
+            </section>
+            <section id="positionPage" class="planPage" hidden>
+              <p>
+                Drag a marker in its lane or select a formation below. Switch
+                fronts on the map to arrange the other divisions.
+              </p>
+              <label for="pickUnit">Formation</label
+              ><select id="pickUnit"></select>
+              <div id="editForce">
+                <div class="kicker" id="leadName"></div>
+                <label for="leadRole">Lead company</label>
+                <select id="leadRole">
+                  <option value="infantry">Rifle infantry</option>
+                  <option value="sniper">Snipers</option>
+                  <option value="special">Special forces</option>
+                  <option value="scout">Scouts</option>
+                </select>
+                <label for="startOrder">First order</label>
+                <select id="startOrder">
+                  <option value="Auto">Automatic</option>
+                  <option>Advance</option>
+                  <option>Hold</option>
+                  <option>Withdraw</option>
+                </select>
+                <label for="depth"
+                  >Distance from front <b id="metres"></b
+                ></label>
+                <input id="depth" type="range" min="184" max="610" />
+              </div>
+              <button id="resetLine">Reset this front</button>
+            </section>
+          </div>
           <div id="launch">
-            <p>All five fronts will start together. You command Vanguard.</p>
-            <button id="startBattle">Start battle　▶</button>
+            <div id="planStorage">
+              <button id="savePlan">Save plan</button
+              ><button id="loadPlan">Load plan</button
+              ><span id="planMessage" role="status"></span>
+            </div>
+            <button id="reviewPlan">Review battle　→</button>
           </div>
         </section>
         <div id="feed">
@@ -291,11 +473,8 @@
               Combat　<b>TAB</b> Command
             </div>
             <div class="combat" id="help">
-              <b>TAB</b> HQ　<b>1/2</b> Weapon　<b>Q/E</b> Lean　<b>C/Z</b> Low
-              / Prone　<b>SPACE</b> Climb　<b>R</b> Reload　<b>X</b> Treat　<b
-                >I</b
-              >
-              Inspect　<b>U</b> Travel　<b>P</b> Pause
+              <b>WASD</b> Move　<b>R</b> Reload　<b>X</b> Treat　<b>Tab</b>
+              Command　<b>?</b> Controls
             </div>
           </div>
           <button id="expand" title="Expand drone feed">
@@ -404,8 +583,33 @@
           <circle cx="12" cy="13" r="3.5" /></svg
         ><span>Angle</span><kbd>V</kbd>
       </button>
-      <div class="hint">WASD PAN · DRAG TO ROTATE · WHEEL TO ZOOM</div>
+      <div id="droneControls">
+        <label for="heightControl"
+          >Altitude <output id="altitude">225 m</output></label
+        >
+        <input
+          type="range"
+          id="heightControl"
+          min="65"
+          max="620"
+          value="225"
+          step="1"
+        />
+        <button id="recenter" title="Return to selected front (H)">
+          Recenter
+        </button>
+      </div>
+      <div class="hint">WASD move　 Q/E height　 Drag to rotate　 G hover</div>
     </div>
+    <dialog id="review">
+      <small>FINAL REVIEW　 /　 WAITING TO START</small>
+      <h2>Ready to begin?</h2>
+      <div id="reviewText"></div>
+      <footer>
+        <button id="editPlan">Keep editing</button
+        ><button id="startBattle">Start battle　▶</button>
+      </footer>
+    </dialog>
     <dialog id="action">
       <small>LUMENVALE / ASHEN PASS</small>
       <h2 id="actionTitle"></h2>
@@ -433,7 +637,7 @@
       <div class="row">
         <label for="duration">Duration on restart</label
         ><select id="duration">
-          <option value="open" selected>Open-ended</option>
+          <option value="open" selected>No time limit</option>
           <option>30</option>
           <option>35</option>
           <option>45</option>
@@ -467,46 +671,57 @@
       <div class="row">
         <label for="rate">Battle speed</label
         ><select id="rate">
-          <option value=".5">0.5×</option>
+          <option value="0.5">0.5×</option>
           <option selected value="1">1×</option>
           <option value="2">2×</option>
           <option value="4">4×</option>
         </select>
       </div>
-      <p>
-        Deploy enters first person. Move with WASD, look with the mouse, hold
-        right to aim and click left to shoot. B changes fire mode. R reloads.
-        Hold Shift to sprint or C to crouch. Z toggles prone. Q and E lean.
-        Space climbs low walls. Use 1 and 2 for weapons, I to inspect, X for
-        first aid and F for field orders. P pauses. Tab or Esc returns to
-        Command. Return to position resumes your soldier.
-      </p>
-      <p>
-        Red rings show sightings for 36 seconds. S marks trucks and H marks
-        airlifts. Open REPORT to follow supplies or locate a contact. U toggles
-        travel. Cross water and obstacles without fighting. Hold Shift for speed
-        or press G for auto-run. Shift-click the map to travel anywhere. Move to
-        sets a destination for the selected formation. Advance extends it by 500
-        m.
-      </p>
-      <p>
-        In Drone, pan with WASD, drag to rotate and scroll to zoom. V switches
-        between oblique and overhead views. Click terrain to inspect it. Use
-        Track to follow a battalion. H returns to the pass and Tab returns to
-        Command.
-      </p>
-      <p>
-        Drag a formation before starting, then select Start battle. More orders
-        opens reserves and support. Select a battalion by its map label or card.
-        Ctrl-click adds a unit. Ctrl-drag selects a group. Right-click moves the
-        selection. Click open ground to send the drone. Shift-click to travel on
-        foot. Select fire support with 1–6, then click the ground or map.
-        Right-click or Esc cancels. Explosions damage both sides. M toggles
-        sound. Space pauses.
-      </p>
+      <details id="commandKeys">
+        <summary>Command and orders</summary>
+        <p>
+          Click a blue unit and right-click its destination. Ctrl-click to add
+          units. Hold stops movement. Auto returns control to the commander.
+        </p>
+        <p>
+          Click empty ground to send the drone. Shift-click to travel on foot.
+          More orders opens reserves, supplies and fire support. Press 1–6 and
+          choose a target, or Esc to cancel. Strikes can hurt allies.
+        </p>
+        <p>
+          Space pauses. M toggles sound. Red rings show sightings for 36
+          seconds.
+        </p>
+      </details>
+      <details id="droneKeys">
+        <summary>Drone controls</summary>
+        <p>
+          Use WASD to fly, Q to descend and E to climb. Drag to turn, scroll to
+          zoom and press V for overhead view. Use Track to follow a formation.
+        </p>
+        <p>
+          G hovers in place. H returns to the selected front. Tab opens Command.
+        </p>
+      </details>
+      <details id="footKeys">
+        <summary>Infantry controls</summary>
+        <p>
+          WASD moves. Use the mouse to look, hold right to aim and click left to
+          fire. R reloads, B changes fire mode and 1 or 2 switches weapons.
+        </p>
+        <p>
+          Shift sprints, C crouches, Z goes prone, Q and E lean. Space climbs
+          low walls. Enter yellow-trimmed doors and press T beside the yellow
+          ladder to climb up or down.
+        </p>
+        <p>
+          X gives first aid. F opens field orders. U toggles travel. G starts
+          auto-run in travel mode. P pauses. Tab or Esc returns to Command.
+        </p>
+      </details>
       <footer>
         <button id="restart">Restart battle</button
-        ><button id="resume">Resume</button>
+        ><button id="resume">Return</button>
       </footer>
     </dialog>
     <div id="loading">LINKING TO ASHEN PASS</div>

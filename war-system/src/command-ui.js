@@ -6,7 +6,7 @@ import {
   mobilize,
   groupMarch,
 } from "./forces.js";
-import { droneGoal, project, taskDrone } from "./recon.js";
+import { orbit, hover, droneGoal, project, taskDrone } from "./recon.js";
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString("en-US");
 const distance = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -134,11 +134,11 @@ export function commandDesk(b, api) {
       api.locate(r.point);
       follow();
     };
-    $("follow").onclick = follow;
+    $("follow").onclick = () => (d.follow >= 0 ? hover(d) : follow());
     $("moveFromAir").onclick = () => api.plot();
     $("topDown").onclick = () => {
-      d.pitch = d.pitch > 1.4 ? 0.93 : 1.558;
-      d.yaw = 0;
+      if (d.follow < 0) hover(d);
+      orbit(d, 0, d.pitch > 1.4 ? 0.93 : 1.558);
     };
     for (const el of $("optics").children)
       el.onclick = () => optical(+el.value);
@@ -209,9 +209,9 @@ export function commandDesk(b, api) {
       (eta.length ? " · " + Math.max(0, Math.min(...eta)) + "s" : "");
     $("follow").textContent =
       d.follow >= 0
-        ? "Tracking " + callsign(d.follow)
+        ? "Untrack " + callsign(d.follow)
         : "Track " + callsign(selection[0]);
-    $("follow").disabled = !live;
+    $("follow").disabled = !live && d.follow < 0;
     $("moveFromAir").textContent = api.plotting()
       ? "Cancel move"
       : "Move " +

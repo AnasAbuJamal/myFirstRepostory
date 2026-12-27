@@ -1,3 +1,4 @@
+import { configureShelter, parts, wallAt, floorFor } from "./shelters.js";
 import { height, random, soldierFloor, surface } from "./terrain.js";
 // Detach the street plan from the battle seed so saves and the map always agree.
 export function district(b) {
@@ -57,6 +58,7 @@ export function district(b) {
     }
 }
 export function footprint(h) {
+  configureShelter(h);
   const [w, l, top] =
     h.kind === "arcade"
       ? [0.46, 4.75, 3.82]
@@ -72,7 +74,7 @@ export function footprint(h) {
   Object.assign(h, { w, l, top, base: height(h.x, h.z) });
 }
 export const roof = (h) =>
-  h.base +
+  (h.deck ?? h.base) +
   (h.top || 3.98 * Math.max(1, h.floors - (h.hp < h.max * 0.45 ? 1 : 0)));
 export function obstacle(b, x, z, pad = 0.34) {
   const near = b.blocks.get(Math.floor(x / 48) + 128 * Math.floor(z / 48));
@@ -82,7 +84,8 @@ export function obstacle(b, x, z, pad = 0.34) {
         h.hp > 0 &&
         h.kind !== "bridge" &&
         Math.abs(h.x - x) < h.w + pad &&
-        Math.abs(h.z - z) < h.l + pad
+        Math.abs(h.z - z) < h.l + pad &&
+        (h.deck == null || wallAt(h, x, z, pad))
       )
         return h;
 }
@@ -118,6 +121,12 @@ export function screen(b, a, d, range) {
     if (near)
       for (const h of near) {
         if (h.hp <= 0 || h.kind === "bridge") continue;
+        if (h.deck != null) {
+          parts(h, (x, y, z, w, t, l) => {
+            m = box(a, d, m, x, y - t / 2, z, w / 2, l / 2, t);
+          });
+          continue;
+        }
         if (h.kind === "arcade")
           m = box(a, d, m, h.x, h.base + 3.5, h.z, 3.05, 5, 0.35);
         m = box(a, d, m, h.x, h.base - 2, h.z, h.w, h.l, roof(h) - h.base + 2);
@@ -153,7 +162,11 @@ export function sight(b, a, c) {
   return true;
 }
 export function ducking(b, u, i) {
-  return u.contact > b.time && i % 3 !== 0 && u.cover > 0.15;
+  return (
+    b.local?.get(i)?.duckUntil > b.time ||
+    b.teams?.[Math.floor(i / 5)]?.duckUntil > b.time ||
+    (u.contact > b.time && i % 3 !== 0 && u.cover > 0.15)
+  );
 }
 export function trace(b, a, d, range = 320) {
   let m = screen(b, a, d, range),
@@ -190,7 +203,9 @@ export function trace(b, a, d, range = 320) {
       if (!b.hp[i] || b.inCare[i] === 2) continue;
       b.position(u, i, pt);
       if (Math.abs((pt.x - a.x) * d.z - (pt.z - a.z) * d.x) > 0.42) continue;
-      const y = soldierFloor(b, pt.x, pt.z),
+      const y = b.local.has(i)
+          ? floorFor(b, b.local.get(i), pt.x, pt.z)
+          : soldierFloor(b, pt.x, pt.z),
         h = ducking(b, u, i) ? 1.19 : 1.52;
       const body = box(a, d, m, pt.x, y, pt.z, 0.255, 0.235, h);
       const head = box(a, d, m, pt.x, y + h, pt.z, 0.155, 0.155, 0.32);

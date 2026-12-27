@@ -55,7 +55,10 @@ export function moveDrone(b, dt) {
   }
   const goal = droneGoal(d);
   const dist = Math.hypot(goal.x - d.x, goal.z - d.z),
-    step = Math.min(1, (dt * 145) / Math.max(0.001, dist));
+    step =
+      dist < 0.025
+        ? 1
+        : Math.min(1 - Math.exp(-dt * 7), (dt * 145) / Math.max(0.001, dist));
   d.x += (goal.x - d.x) * step;
   d.z += (goal.z - d.z) * step;
 }
@@ -119,4 +122,42 @@ export function scanDrone(b) {
       continue;
     see(v, { x: v.x, z: v.z, y: Math.max(-1, height(v.x, v.z)) + v.alt + 2 });
   }
+}
+
+// Manual input takes ownership from tracking and cancels any queued journey.
+export function hover(d) {
+  const offset = d.alt / Math.tan(d.pitch);
+  d.tx = d.x - Math.sin(d.yaw) * offset;
+  d.tz = d.z - Math.cos(d.yaw) * offset;
+  d.follow = -1;
+}
+export function orbit(d, yaw, pitch, alt = d.alt) {
+  const old = droneGoal(d);
+  d.yaw = yaw;
+  d.pitch = Math.max(0.55, Math.min(1.56, pitch));
+  d.alt = Math.max(65, Math.min(620, alt));
+  const next = droneGoal(d);
+  d.x += next.x - old.x;
+  d.z += next.z - old.z;
+}
+export function manualFlight(d, keys, dt) {
+  const forward = +keys.has("w") - keys.has("s"),
+    right = +keys.has("d") - keys.has("a");
+  const climb = +keys.has("e") - keys.has("q");
+  const turn = +keys.has("arrowleft") - keys.has("arrowright");
+  const tilt = +keys.has("arrowdown") - keys.has("arrowup");
+  if (!dt || !(forward || right || climb || turn || tilt)) return;
+  if (forward || right || d.follow < 0) hover(d);
+  const speed = keys.has("shift") ? 144 : 65;
+  orbit(
+    d,
+    d.yaw + turn * dt * 1.3,
+    d.pitch + tilt * dt * 0.85,
+    d.alt + climb * speed * dt,
+  );
+  const distance =
+    (dt * speed) / d.zoom / Math.max(1, Math.hypot(forward, right));
+  d.x += distance * (right * Math.cos(d.yaw) - forward * Math.sin(d.yaw));
+  d.z -= distance * (forward * Math.cos(d.yaw) + right * Math.sin(d.yaw));
+  if (forward || right) hover(d);
 }

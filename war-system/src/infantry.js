@@ -1,3 +1,4 @@
+import { seekRoom, floorFor } from "./shelters.js";
 import { note } from "./operations.js";
 import { injure, signal, range } from "./command.js";
 import { obstacle, sight, ducking } from "./city.js";
@@ -88,6 +89,22 @@ export function localAI(b) {
       s.gx = s.cover.x;
       s.gz = s.cover.z;
     }
+    s.px = s.x;
+    s.pz = s.z;
+    if (s.stunned > t) continue;
+    if (seekRoom(b, s)) {
+      if (
+        s.u.side &&
+        !s.climbing &&
+        t >= p.safe &&
+        t >= p.incoming &&
+        t >= b.truce
+      ) {
+        s.d = Math.hypot(p.x - s.x, p.z - s.z);
+        if (s.d < 110) candidates.push(s);
+      }
+      continue;
+    }
     // Commit to a corner while skirting an obstacle to avoid oscillating at walls.
     if (
       s.detour &&
@@ -176,7 +193,7 @@ export function localAI(b) {
   if (!candidates.length) return;
   const target = {
     x: p.viewX ?? p.x,
-    y: surface(b, p.x, p.z) + (p.swimming ? 0.71 : p.eye) - 0.12,
+    y: floorFor(b, p) + (p.swimming ? 0.71 : p.eye) - 0.12,
     z: p.viewZ ?? p.z,
   };
   candidates.sort((a, b) => a.d - b.d);
@@ -185,7 +202,7 @@ export function localAI(b) {
     const a = {
       x: s.px,
       z: s.pz,
-      y: soldierFloor(b, s.px, s.pz) + (ducking(b, s.u, s.i) ? 1.12 : 1.48),
+      y: floorFor(b, s, s.px, s.pz) + (ducking(b, s.u, s.i) ? 1.12 : 1.48),
     };
     if (!sight(b, a, target)) continue;
     s.cool = t + 2.4;

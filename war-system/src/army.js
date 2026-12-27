@@ -1,3 +1,5 @@
+import { ducking } from "./city.js";
+import { parts, floorFor } from "./shelters.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -171,6 +173,23 @@ export function village(scene, b) {
         if (high)
           for (let k = -2; k <= 2; k++)
             put(block, x + k, y + 1.12, z, 0.62, 0.24, 1.12, 0xddaa52);
+        continue;
+      }
+      if (v.deck != null && v.hp > 0) {
+        parts(v, (...p) => put(block, ...p));
+        for (const k of [-1, 1])
+          put(
+            block,
+            x + 4.67,
+            v.deck + 2.48,
+            z + k * 0.49,
+            0.085,
+            5,
+            0.085,
+            0xffbc43,
+          );
+        for (let k = 1; k < 15; k++)
+          put(block, x + 4.67, v.deck + k * 0.32, z, 0.09, 0.067, 1, 0xffbc43);
         continue;
       }
       if (v.kind === "urban" && v.hp >= v.max * 0.68) {
@@ -419,8 +438,8 @@ export function army(scene, b, kit) {
   ctx.fillRect(38, 18, 20, 3);
   const silhouette = new T.CanvasTexture(canvas);
   const far = new T.BufferGeometry(),
-    p = new Float32Array(b.total * 3),
-    c = new Float32Array(b.total * 3);
+    p = new Float32Array(50000 * 3),
+    c = new Float32Array(50000 * 3);
   far.setAttribute("position", new T.BufferAttribute(p, 3));
   far.setAttribute("color", new T.BufferAttribute(c, 3));
   const dots = new T.Points(
@@ -509,7 +528,7 @@ export function army(scene, b, kit) {
       ? Math.hypot(local.x - local.px, local.z - local.pz) > 0.075
       : Math.hypot(u.x - (u.steer || u.goal).x, u.z - (u.steer || u.goal).z) >
         2;
-    const duck = u.contact > b.time && i % 3 !== 0 && u.cover > 0.15;
+    const duck = ducking(b, u, i);
     const a = moving
       ? Math.sin(b.time * (7.1 + (i % 5) * 0.32) + i) * (duck ? 0.24 : 0.47)
       : 0.09;
@@ -662,7 +681,9 @@ export function army(scene, b, kit) {
         if (b.hp[i] === 0 || b.inCare[i] === 2) continue;
         b.position(u, i, pt);
         const { x, z } = pt,
-          y = soldierFloor(b, x, z);
+          y = b.local.has(i)
+            ? floorFor(b, b.local.get(i), x, z)
+            : soldierFloor(b, x, z);
         const d2 =
           (x - cam.position.x) ** 2 +
           (z - cam.position.z) ** 2 +

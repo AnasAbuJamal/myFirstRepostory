@@ -41,12 +41,13 @@ export function restore(data) {
   const { version, rest, hp, randomState, care, squads } = JSON.parse(data);
   if (version !== 4 || hp.length !== rest.total)
     throw Error("Incompatible save");
-  const b = new Battle(rest.total, rest.seed, rest.limit / 60);
+  const b = new Battle(rest.total, rest.seed, rest.limit / 60, rest.sizes);
   const buildings = b.houses;
   if (buildings.length !== rest.houses.length) throw Error("Map changed");
   for (let i = 0; i < buildings.length; i++)
     Object.assign(buildings[i], rest.houses[i]);
   Object.assign(b, rest, { houses: buildings, events: [] });
+  b.indexBuildings();
   initializeForces(b, true);
   initDrone(b);
   initialize(b);

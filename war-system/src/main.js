@@ -1,6 +1,14 @@
+import { ladderHint } from "./shelters.js";
 import { planner } from "./staging.js";
 import { commandDesk } from "./command-ui.js";
-import { taskDrone, pose as dronePose } from "./recon.js";
+import {
+  manualFlight,
+  hover,
+  orbit,
+  droneGoal,
+  taskDrone,
+  pose as dronePose,
+} from "./recon.js";
 import { phase } from "./operations.js";
 import { transportLabel, link, canReach } from "./logistics.js";
 import { ranks, scopes, thresholds, signal } from "./command.js";
@@ -51,7 +59,7 @@ try {
 } catch {}
 if (carry && !resume && warHistory().theatre)
   applyWorld(b, warHistory().theatre);
-let lightMode = "day",
+let lightMode = b.plan?.light || "day",
   deployment = 0;
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(58, 1, 0.16, 20000),
@@ -80,7 +88,7 @@ let x = 2,
   alt = 5.7,
   yaw = 0.015,
   pitch = 0.141,
-  rate = 1,
+  rate = b.plan?.speed || 1,
   lastEntry = null;
 const cameraIcons = b.points.map((p, i) => {
   const el = document.createElement("div");
@@ -220,6 +228,10 @@ function mode() {
   $("topDown").click();
 }
 function hud(now) {
+  if (!command && !driver.unit) {
+    $("heightControl").value = Math.round(b.drone.alt);
+    $("altitude").textContent = Math.round(b.drone.alt) + " m";
+  }
   const timeText = b.endless
     ? clock(Math.floor(b.time))
     : clock(Math.ceil(Math.max(0, b.limit - b.time)));
@@ -232,7 +244,7 @@ function hud(now) {
   ["blue", "red"].forEach((id, i) => {
     $(id).textContent = format(b.alive[i]);
     $("points" + i).textContent = format(b.score[i]) + " PTS";
-    $(id[0] + "score").style.width = (b.alive[i] * 200) / b.total + "%";
+    $(id[0] + "score").style.width = (b.alive[i] * 100) / b.sizes[i] + "%";
     $(id).parentElement.title = format(b.score[i]) + " points";
   });
   let p = b.points[active],
@@ -382,6 +394,10 @@ function hud(now) {
       el.querySelector("span").textContent =
         Math.round(Math.hypot(p.x - x, p.z - z)) + " m";
     });
+  if (driver.unit && !driver.unit.travel)
+    $("help").textContent =
+      ladderHint(b, driver.unit) ||
+      "WASD  Move     ·     R  Reload     ·     X  Treat     ·     Tab  Command     ·     ?  Controls";
   $("telemetry").textContent =
     driver.stats ||
     timeText +
@@ -525,7 +541,18 @@ function panel() {
       $("points").after(btn);
     }
   }
+  const activeHelp = b.planning
+    ? null
+    : driver.unit
+      ? "footKeys"
+      : command
+        ? "commandKeys"
+        : "droneKeys";
+  for (const el of options.querySelectorAll("details"))
+    el.open = el.id === activeHelp;
+  clearTrigger();
   options.showModal();
+  if (document.pointerLockElement === view) document.exitPointerLock();
 }
 function action(title, description, items) {
   keys.clear();
@@ -601,6 +628,9 @@ function deploy(jump = null, previous = null) {
         ? "Position restored"
         : "Infantry deployed  ·  U for travel",
   );
+  lockInfantryMouse();
+}
+function lockInfantryMouse() {
   try {
     view
       .requestPointerLock?.()
@@ -905,17 +935,32 @@ function controls() {
     resize();
   };
   $("more").onclick = () => document.body.classList.toggle("showmenu");
+  $("recenter").onclick = () => {
+    const d = b.drone,
+      pt = b.points[active];
+    orbit(d, 0, 0.93, 225);
+    desk.optical(1);
+    taskDrone(b, pt.x, pt.z);
+    notice("Returning to " + pt.name);
+  };
+  $("heightControl").oninput = (event) => {
+    const d = b.drone;
+    if (d.follow < 0) hover(d);
+    orbit(d, d.yaw, d.pitch, Number(event.target.value));
+  };
   $("airSupport").onclick = () => {
     const open = document.body.classList.toggle("weapons");
     $("airSupport").textContent = open ? "Close support" : "Fire support";
     if (!open) select(-1);
   };
-  $("scale").value = b.total;
+  $("scale").value = Math.max(...b.sizes) * 2;
   $("duration").value = b.endless ? "open" : b.limit / 60;
   $("quality").value =
     params.get("quality") || (innerWidth < 800 ? "Balanced" : "High");
   if ($("quality").selectedIndex < 0) $("quality").selectedIndex = 0;
   $("quality").onchange = resize;
+  $("rate").value = String(rate);
+  $("light").value = lightMode;
   $("rate").onchange = () => (rate = +$("rate").value);
   $("brief").onclick = brief;
   $("volume").oninput = () => {
@@ -990,11 +1035,16 @@ function controls() {
   $("mode").onclick = mode;
   $("pause").onclick = togglePause;
   $("settings").onclick = panel;
-  $("resume").onclick = () => options.close();
+  $("resume").onclick = () => {
+    options.close();
+    if (driver.unit) lockInfantryMouse();
+  };
+
   options.onclose = dialog.onclose = () =>
     sound.pause(paused || options.open || dialog.open);
   options.oncancel = (e) => {
     if (b.win !== null) e.preventDefault();
+    else if (driver.unit) switchView(true);
   };
   $("restart").onclick = () => {
     for (let id of ["quality", "duration"]) params.set(id, $(id).value);
@@ -1009,12 +1059,15 @@ function controls() {
   window.addEventListener("keydown", (e) => {
     if (options.open || dialog.open || e.repeat) return;
     if (b.planning) {
-      if (e.key === "Escape") panel();
-      if (e.key === "Enter" && e.target === document.body)
-        $("startBattle").click();
+      if (e.key === "Escape" && !$("review").open) panel();
       return;
     }
     const k = e.key.toLowerCase();
+    if (k === "?" || k === "/") {
+      e.preventDefault();
+      panel();
+      return;
+    }
     keys.add(k);
     if (driver.unit) {
       if (k === "tab" || k === "escape") {
@@ -1029,6 +1082,7 @@ function controls() {
       if (!paused) driver.act(k, yaw);
       return;
     }
+    if (e.target.id === "heightControl" && k.startsWith("arrow")) return;
     if (e.target.tagName === "SELECT" && !["tab", "escape", "h"].includes(k))
       return;
     if (k === " ") {
@@ -1042,6 +1096,15 @@ function controls() {
     if (k === "r" && command) $("march").click();
     if (k === "v") mode();
     if (k === "m") $("sound").click();
+    if (!command && k === "h") {
+      $("recenter").click();
+      return;
+    }
+    if (!command && k === "g") {
+      hover(b.drone);
+      notice("Holding position");
+      return;
+    }
     if (k === "h") {
       select(-1);
       driver.leave();
@@ -1069,7 +1132,8 @@ function controls() {
     sound.pause(document.hidden || paused || options.open || dialog.open),
   );
   document.addEventListener("pointerlockchange", () => {
-    if (driver.unit && !document.pointerLockElement) switchView(true);
+    if (driver.unit && !document.pointerLockElement && !options.open)
+      switchView(true);
   });
   document.addEventListener("mousemove", (e) => {
     if (
@@ -1125,19 +1189,22 @@ function controls() {
       (e.offsetX / view.clientWidth) * 2 - 1,
       1 - (e.offsetY / view.clientHeight) * 2,
     );
-    if (!drag) return;
-    b.drone.yaw = drag.yaw - (e.clientX - drag.a) * 0.004;
-    b.drone.pitch = clamp(
+    if (!drag || paused) return;
+    if (Math.hypot(e.clientX - drag.a, e.clientY - drag.f) <= 6) return;
+    if (!drag.rotated && b.drone.follow < 0) hover(b.drone);
+    drag.rotated = true;
+    orbit(
+      b.drone,
+      drag.yaw - (e.clientX - drag.a) * 0.004,
       drag.pitch + (e.clientY - drag.f) * 0.004,
-      0.55,
-      1.56,
     );
   };
   view.onpointercancel = () => (drag = null);
   view.onpointerup = (e) => {
     const d = drag;
     drag = null;
-    if (!d || Math.hypot(d.a - e.clientX, d.f - e.clientY) > 6) return;
+    if (!d || d.rotated || Math.hypot(d.a - e.clientX, d.f - e.clientY) > 6)
+      return;
 
     const pt = hit(
       new T.Vector2(
@@ -1183,14 +1250,26 @@ async function start() {
     },
   });
   const setup = b.planning
-    ? planner(b, (id, k) => {
+    ? planner(b, (id, k, plan) => {
         desk.sector(id, k);
-
-        const post = b.points[id].posts[k];
+        const post = b.points[id];
         taskDrone(b, post.x, post.z);
-        atlas.focus(b.points[id]);
-        resize();
-        notice("Select a blue unit, then right-click to move");
+        Object.assign(b.drone, droneGoal(b.drone));
+        atlas.focus(post);
+        $("scale").value = Math.max(...b.sizes) * 2;
+        $("duration").value = plan.duration;
+        lightMode = $("light").value = plan.light;
+        rate = plan.speed;
+        $("rate").value = String(rate);
+        if (plan.view === "drone") switchView(false);
+        else if (plan.view === "foot") deploy();
+        else resize();
+        if (plan.view !== "foot")
+          notice(
+            plan.opening === "none"
+              ? "Battle started · " + post.name
+              : post.name + " · Opening orders in " + plan.delay + "s",
+          );
       })
     : null;
   atlas = tacticalMap(b, $("atlas"), $("map"), point, desk, setup);
@@ -1258,18 +1337,7 @@ async function start() {
     } else {
       const d = b.drone;
       d.aspect = cam.aspect;
-      if (!command && delta) {
-        const f = +keys.has("w") - keys.has("s"),
-          s = +keys.has("d") - keys.has("a");
-        if (f || s) {
-          const move = (delta * (keys.has("shift") ? 135 : 60)) / d.zoom;
-          taskDrone(
-            b,
-            d.tx + move * (s * Math.cos(d.yaw) - f * Math.sin(d.yaw)),
-            d.tz - move * (f * Math.cos(d.yaw) + s * Math.sin(d.yaw)),
-          );
-        }
-      }
+      if (!command && delta) manualFlight(d, keys, dt);
       const q = dronePose(d);
       x = q.x;
       z = q.z;
@@ -1284,7 +1352,8 @@ async function start() {
     cam.position.set(x, pose?.y ?? Math.max(-1, height(x, z)) + alt, z);
     land.update(x, z, alt);
     cam.rotation.set(
-      -(pose?.pitch ?? pitch) + fx.shake * 0.023 * Math.sin(77 * b.time),
+      -(pose?.pitch ?? pitch) +
+        (pose ? fx.shake * 0.023 * Math.sin(77 * b.time) : 0),
       pose?.yaw ?? yaw,
       pose?.roll || 0,
       "YXZ",

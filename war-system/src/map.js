@@ -600,7 +600,8 @@ export function tacticalMap(b, el, mini, onPoint, desk, setup) {
     }
     for (const v of b.houses)
       if (v.kind === "urban" || v.kind === "barrier" || v.kind === "arcade") {
-        c.fillStyle = v.hp > 0 ? "#a2b5b877" : "#190f0dbb";
+        c.fillStyle =
+          v.hp > 0 ? (v.deck != null ? "#ffd082" : "#a2b5b877") : "#190f0dbb";
         c.fillRect(...coord(v.x - v.w, v.z - v.l), v.w * 2 * s, v.l * 2 * s);
       }
     if (show)

@@ -1,17 +1,26 @@
-# LumenVale | Ashen Pass • Battle Lines
+# LumenVale | Ashen Pass • Frontline
 
-Command five divisions, keep distant formations supplied and decide when to leave headquarters to join a fight on foot. The map follows your journey into the surrounding countryside. One simulation runs in Command, Drone and Deploy. This standalone HTML, CSS and JavaScript module uses Three.js r180, an original Blender kit and offline audio.
+Plan a battle across five fronts, direct formations, observe from a drone or join your troops on foot. This single-player desktop web module uses Three.js, the existing Blender kit and offline audio. The red army is AI-controlled.
 
-![Deployment in Ashen Pass](preview/setup.jpg)
+![Frontline battle setup](preview/frontline.jpg)
 
 ## Start a battle
 
-1. Pick a front. Drag any blue or red marker in its deployment lane, or use the distance slider. Choose rifle infantry, scouts, special forces or snipers for its lead company. The formation behind it moves with it. **Reset this front** leaves the other four fronts alone.
-2. Press **Start battle**. The clock stays at zero until you start. You command the blue army. Enemy starting markers disappear and reconnaissance takes over. The red side follows AI orders.
-3. Click a blue callsign, then **Move to** and click a destination. Right-clicking also works. **Hold** stops the selected formation. **Auto** restores its commander.
-4. Switch to **Drone** to follow the action or **Deploy** to join on foot. Tab returns to Command. **More orders** opens reserves, battalion cards, fire support, logistics and reports. The top **More** menu reveals Campaign and your service record.
+1. In **Overview**, choose the size of each army independently (2,500, 10,000 or 25,000). Choose battle intensity, duration, opening attack and starting view. The defaults are playable. **Advanced options** contains attack timing and coverage, lighting, speed and seed.
+2. Optionally open **Armies** for equipment, staffing and supplies or **Positions** to set lead companies and opening orders. Drag a unit inside its deployment lane to reposition it. Save or load a plan in this browser.
+3. Click **Review battle** to check both armies. The clock waits for **Start battle**. Open **?** with the keyboard during play for controls specific to the current view.
+4. **Command** lets you select a blue callsign and right-click its destination. **Hold** stops movement and **Auto** restores the AI commander. **More orders** opens reserves, support and logistics.
+5. In **Drone**, fly with WASD, descend with Q and climb with E. Drag to rotate, scroll to zoom, press G to hover or H to return to the selected front. **Infantry** joins the fight on foot. Tab returns to Command.
 
-![Command map](preview/command.jpg)
+## Inside Ashen Pass
+
+Amber footprints on the map show enterable buildings. Walk through the yellow-trimmed entrance and press T beside the yellow ladder to climb to the roof. Return to the ladder and press T to descend. The sides have open windows. Nearby soldiers can shelter inside and snipers can take a rooftop position. Blasts briefly disrupt nearby troops. A destroyed shelter returns occupants to ground level. The 59 accessible houses are simple single-floor interiors. Multi-storey blocks are still closed.
+
+| Interior | Rooftop |
+| --- | --- |
+| ![Ladder room](preview/interior.jpg) | ![Roof](preview/roof.jpg) |
+
+[Previous setup](preview/war-room.jpg) · [Drone view](preview/flight.jpg)
 
 ## How movement works
 
@@ -79,22 +88,22 @@ A march to land at least 720 m from the selected sector centre sets a forward po
 
 1. Select a sector A–E. Zoom in to see five posts, friendly and hostile field hospitals and individual troop positions. Cyan marks friendly forces, red rings show the last known enemy positions and amber marks contested positions. The overview samples soldiers and shows selected unit symbols.
 2. Choose the division or a battalion in Sector Command. Issue Advance, Hold or Withdraw. A new division order clears subordinate overrides. Auto restores inherited orders for that battalion. Select Cobalt at Ashen Pass to fight at the eastern post instead of the central boulevard.
-3. Click Deploy for infantry. Cyan diamonds identify nearby allies. Green plus signs identify medics. The gold arrow points toward the post. Standing within 55 metres contributes capture pressure. There are five seconds of entry protection. Aircraft, armor and ships remain under AI control.
+3. Click Infantry to deploy. Cyan diamonds identify nearby allies. Green plus signs identify medics. The gold arrow points toward the post. Standing within 55 metres contributes capture pressure. There are five seconds of entry protection. Aircraft, armor and ships remain under AI control.
 4. Open More and click the rank in the header to inspect the service record. Experience comes from securing sectors, defending posts on foot, hits and victory. The command desk stays available at every rank.
 
 | Action | Controls |
 | --- | --- |
 | Map navigation | Drag, wheel or zoom buttons |
 | Support from Command or Drone | 1–6 and select a point, Esc cancels |
-| Drone camera | WASD, Shift, drag, wheel, V aerial, H home |
-| Enter combat | Deploy captures the mouse. Arrow keys also turn |
+| Drone camera | WASD, Shift, drag, wheel, V aerial, Q/E altitude, G hover, H recenter |
+| Enter combat | Infantry captures the mouse. Arrow keys also turn |
 | Movement | WASD, Shift sprint, hold C or Ctrl to crouch, Z prone or stand |
 | Maneuver | Q / E lean, Space climbs a low barrier or freestanding wall directly ahead |
 | Weapons | 1 rifle, 2 sidearm, left fire, hold right to aim, B rifle fire mode, R reload, I inspect |
 | Treatment | X uses a dressing. Approach a friendly field hospital to heal and replenish |
 | Field orders | F after promotion, with a nearby friendly company |
-| Return to Command | Tab or Esc from Deploy |
-| Pause | P in Deploy, Space outside Deploy |
+| Return to Command | Tab or Esc from Infantry |
+| Pause | P in Infantry, Space otherwise |
 | Sound and lighting | M for audio. Settings offers daylight, night or a cycle. Weather stays fixed |
 
 The rifle and sidearm have separate magazines and reserves. Leaning changes the camera and shot origin. Crouch, prone and aiming reduce spread. Sprinting drains stamina. Arm wounds increase spread, chest wounds increase stamina cost and leg injuries slow movement. Nearby blasts briefly reduce hearing. Cover changes the sound of shots around arcades and urban walls. The radio uses synthesized English callouts with subtitles.
@@ -115,7 +124,7 @@ Radio orders issued with F last 32 seconds with a 20-second cooldown. Small grou
 
 At full strength each side has five divisions of 5,000. Each division has five battalions, each battalion ten companies, each company four platoons, each platoon five squads and each squad five soldiers. The game tracks 50,000 roster entries. The deployed player is a separate avatar. The company AI considers morale, fear, fatigue, ammunition and command disruption. Isolated depleted companies can surrender. A surviving soldier takes over a fallen leader's position when available. Platoons alternate movement and cover. In automatic mode, a depleted, short of ammunition, demoralized or tired lead company can be relieved by a fit reserve. Relief depends on reserve availability. Manual destinations persist.
 
-There is no opening bombardment script. Observers check lines of sight. Commanders can divert an existing reserve company to investigate a report. Automated air support requires recent observations, a working supply link, activity, fuel and space around friendly companies. Both sides have a finite reserve of 18 armored vehicles each. Reinforcements depart from HQ. Player barrage and naval orders reserve eight rounds from live guns. Each launch has a separate event and flight. Destroying the gun cancels unfired rounds.
+The opening attack uses available forces and the chosen delay. Observers check lines of sight. Commanders can divert an existing reserve company to investigate a report. Automated air support requires recent observations, a working supply link, activity, fuel and space around friendly companies. Each army has a limited armored reserve based on its equipment settings. Reinforcements depart from HQ. Player barrage and naval orders reserve eight rounds from live guns. Each launch has a separate event and flight. Destroying the gun cancels unfired rounds.
 
 Medics treat injuries. Ambulances travel to critically injured soldiers and bring them back to field hospitals. Each sector has a hospital for each faction. Destroyed bridges and headquarters, ammunition use and bombing-related power outages can interrupt supplies. Campaign offers repairs, reinforcements, a local alliance, ceasefire, peace and surrender. Blasts can damage either side.
 
@@ -176,7 +185,7 @@ The renderer keeps a 9 × 9 grid of terrain tiles around the camera, varying res
 
 The five main sectors, named cities, hospitals and original AI fronts remain in the central region. New terrain adds highlands, trees, rocks, grass and a second coast. Crossing the water uses a surface-height model. Route lines show direct orders. They do not promise a navigable road or a fuel source. Outlying regions have no automatic city or enemy spawner.
 
-The AI uses a 320-metre spatial index and schedules decisions for groups. Near the player, within 151 metres, individual soldiers steer around obstacles and one another. Distant soldiers share formation decisions and use individual offsets. Casualty, medical and capture systems are approximations. Steering can stall or clip on complex geometry. Explosions modify the visible terrain while movement uses base elevation. This is one single-player theater with closed building interiors and open arcades. Frame rate depends on hardware.
+The AI uses a 320-metre spatial index and schedules decisions for groups. Near the player, within 151 metres, individual soldiers steer around obstacles and one another. Distant soldiers share formation decisions and use individual offsets. Casualty, medical and capture systems are approximations. Steering can stall or clip on complex geometry. Explosions modify the visible terrain while movement uses base elevation. Only marked houses have simulated rooms. Distant squads use simplified movement. Frame rate depends on hardware.
 
 Design references reviewed include [Recoil QuadField](https://github.com/beyond-all-reason/RecoilEngine/blob/master/rts/Sim/Misc/QuadField.cpp) for spatial partitioning and [OpenRA SquadManagerBotModule](https://github.com/OpenRA/OpenRA/blob/bleed/OpenRA.Mods.Common/Traits/BotModules/SquadManagerBotModule.cs) for squad update scheduling. The implementation here is original.
 
@@ -184,7 +193,7 @@ Design references reviewed include [Recoil QuadField](https://github.com/beyond-
 
 Run `npm test` for the regression suite. Run `node test/longrun.mjs 77` for a 37-minute, 50,000-person open-ended battle at a 50 ms simulation step. The log separates priority changes, captures including recaptures, changes between opposing owners, deliveries by faction and final roster checks. Save and restore are checked at the end. This test has no renderer or player input and does not predict frame rate.
 
-A 37-minute simulation with seed 77 recorded 12 changes of ownership between opposing factions and 23 deliveries across five fronts. The final snapshot restored successfully.
+An earlier 37-minute simulation with seed 77 recorded 12 changes of ownership between opposing factions and 23 deliveries across five fronts. The final snapshot restored successfully.
 
 ### Opposing infantry spacing
 
